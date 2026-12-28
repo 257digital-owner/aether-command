@@ -697,6 +697,7 @@ export class UI {
           <h2>MULTIPLAYER <span>LOBBY</span></h2>
           <p>Duel another commander in real time. Host the room and share the code, or enter a friend's code to join. Both sides start with the same base.</p>
         </div>
+        <p class="mp-wake">The free room server can take about a minute to wake up. If opening or joining a room is slow, wait a moment and try again.</p>
         <div class="mp-grid">
           <div class="mp-card">
             <span class="mp-step">01 // HOST</span>
@@ -721,7 +722,7 @@ export class UI {
             <p class="mp-status" id="mp-join-status">Waiting for a room code.</p>
           </div>
         </div>
-        <div class="mp-note"><strong>HOW IT WORKS</strong> Each commander starts with a Hub, Refinery, Fusion Plant, Turret, Harvester and three soldiers. Destroy every enemy structure to win. The host's browser runs the battle; keep this tab open, and press <kbd>Esc</kbd> in battle for the online menu. The free room server can take about a minute to wake up. If opening or joining a room is slow, wait a moment and try again.</div>
+        <div class="mp-note"><strong>HOW IT WORKS</strong> Each commander starts with a Hub, Refinery, Fusion Plant, Turret, Harvester and three soldiers. Destroy every enemy structure to win. The host's browser runs the battle; keep this tab open, and press <kbd>Esc</kbd> in battle for the online menu.</div>
         <div class="modal-actions"><button type="button" class="btn-ghost" data-modal="close">${icon('close')} CLOSE</button></div>`;
     }
     this.modalCard.className = `modal-card modal-${kind}${result ? ' result-' + result : ''}`;

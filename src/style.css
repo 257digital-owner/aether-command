@@ -239,6 +239,7 @@ kbd { display: inline-block; font-family: var(--font-mono); font-size: 8px; line
 .btn-ghost:disabled:hover { border-color: rgba(92, 126, 141, .4); color: #cfe2e6; background: rgba(11, 21, 27, .72); box-shadow: none; }
 .mp-unavailable { flex-basis: 100%; margin: -2px 0 0; font-family: var(--font-mono); font-size: 9px; line-height: 1.5; letter-spacing: .06em; color: #ffce7a; }
 .modal-card.modal-mp { width: min(760px, 94vw); }
+.mp-wake { margin: 0 0 12px; padding: 8px 10px; background: rgba(255, 193, 90, .07); border-left: 2px solid rgba(255, 193, 90, .7); font-family: var(--font-mono); font-size: 9px; line-height: 1.55; letter-spacing: .04em; color: #f0cf95; }
 .mp-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
 .mp-card { display: flex; flex-direction: column; gap: 8px; padding: 14px 14px 13px; background: rgba(7, 14, 18, .74); border: 1px solid rgba(80, 113, 128, .28); border-top: 2px solid rgba(95, 227, 255, .5); }
 .mp-step { font-family: var(--font-mono); font-size: 7.5px; letter-spacing: .16em; color: var(--amber); }

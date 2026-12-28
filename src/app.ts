@@ -432,6 +432,7 @@ export class App {
     const create = this.mpEl<HTMLButtonElement>('#mp-create');
     if (create) create.disabled = true;
     this.mpHostStatus('Opening room...', '');
+    this.mpSetJoinBusy(true);
     this.mpStartSlow('host');
     try {
       await this.net.createRoom();
