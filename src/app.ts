@@ -356,12 +356,21 @@ export class App {
 
   private mpHostStatus(text: string, tone: string): void {
     const el = this.mpEl('#mp-host-status');
-    if (el) { el.textContent = text; el.dataset.tone = tone; }
+    if (el) { el.textContent = text; el.dataset.tone = tone; this.mpReveal(el); }
   }
 
   private mpJoinStatus(text: string, tone: string): void {
     const el = this.mpEl('#mp-join-status');
-    if (el) { el.textContent = text; el.dataset.tone = tone; }
+    if (el) { el.textContent = text; el.dataset.tone = tone; this.mpReveal(el); }
+  }
+
+  /** Scrolls the lobby card so a new status line or wake hint is visible on short screens. */
+  private mpReveal(el: HTMLElement | null): void {
+    if (!el || !el.textContent) return;
+    window.requestAnimationFrame(() => {
+      if (!el.isConnected || this.ui.modalRoot.dataset.kind !== 'mp') return;
+      el.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    });
   }
 
   private mpSetJoinBusy(busy: boolean): void {
