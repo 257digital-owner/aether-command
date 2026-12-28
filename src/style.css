@@ -276,3 +276,19 @@ kbd { display: inline-block; font-family: var(--font-mono); font-size: 8px; line
   .modal-card.modal-mp { width: 94vw; }
   .mp-code { font-size: 23px; }
 }
+/* Phone landscape: keep both lobby cards and their status lines on screen. */
+@media (max-height: 440px) and (orientation: landscape) {
+  .modal-card.modal-mp { padding: 15px 18px 13px; }
+  .modal-card.modal-mp .modal-head { margin-bottom: 10px; }
+  .modal-card.modal-mp .modal-head h2 { font-size: 24px; margin-bottom: 0; }
+  .modal-card.modal-mp .modal-head p { display: none; }
+  .mp-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+  .mp-wake { margin-bottom: 9px; padding: 6px 9px; }
+  .mp-card { gap: 6px; padding: 11px 12px 10px; }
+  .mp-card h3 { font-size: 16px; }
+  .mp-card p { font-size: 11px; }
+  .mp-card .btn-primary { height: 38px; }
+  #mp-code-input { height: 38px; }
+  .mp-status { min-height: 0; }
+  .mp-note { margin-top: 9px; padding: 8px 10px; }
+}
