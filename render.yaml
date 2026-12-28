@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: aether-command-rooms
+    runtime: node
+    plan: free
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/online
+    envVars:
+      - key: NODE_VERSION
+        value: "24"

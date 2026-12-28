@@ -1,0 +1,13 @@
+name: Keep room server awake
+
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping the Render room server
+        run: curl -fsS -m 60 --retry 1 "${{ vars.ROOM_ORIGIN || 'https://aether-command-rooms.onrender.com' }}/api/online"

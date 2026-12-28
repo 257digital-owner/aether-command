@@ -7,7 +7,7 @@ Play: https://aether-command-56mhf5-preview.freebuff.site/
 ## Features
 
 - Real-time skirmish against the AI with three difficulties.
-- Online 1v1 rooms and rematch on the room server (dev and `npm start` hosts).
+- Online 1v1 rooms and rematch through a small Node room server (host and guest only relay messages; the host runs the battle).
 - Phone layouts for portrait and landscape, touch controls, and a fullscreen button.
 - Installable web app (Android and iOS home screen) with offline reopen.
 
@@ -20,8 +20,17 @@ npm run build    # typecheck and build to dist/
 npm start        # serve dist/ and the room server on port 3000
 ```
 
-## Notes
+## Host the room server (Render, free)
 
-- The static published site (Sites preview) serves single-player only. The online 1v1 button is disabled there with a short message because that host has no room server.
+The published Sites page has no Node server, so its Worker forwards `/ws` and `/api/online` to a room server running at `ROOM_ORIGIN`. The default address is `https://aether-command-rooms.onrender.com`.
+
+1. Create a Render account at https://render.com and connect GitHub.
+2. Open https://render.com/deploy?repo=https://github.com/257digital-owner/aether-command and apply the Blueprint (`render.yaml`).
+3. When the service is live, open the published site. The 1v1 button turns on.
+
+Notes:
+
+- The Render Free plan costs $0. It sleeps after 15 minutes without traffic and wakes in about a minute. The GitHub Action `keepalive.yml` pings it every 10 minutes to keep it awake. Render Starter ($7/month) stays on without pings.
+- If Render gives the service a different hostname, set the Site variable `ROOM_ORIGIN` (Sites -> Settings) or change `DEFAULT_ROOM_ORIGIN` in `worker/index.js`, then redeploy. Make the same change to the repository variable `ROOM_ORIGIN` for the keepalive ping.
 - `src/game/` holds the simulation, map, renderer and audio. `src/app.ts` holds input, screens, camera and the game loop.
-- `worker/index.js` serves the static build on Sites. `freebuff-site.json` is the Sites deploy manifest.
+- `worker/index.js` serves the static build on Sites and proxies the room server. `freebuff-site.json` is the Sites deploy manifest.
