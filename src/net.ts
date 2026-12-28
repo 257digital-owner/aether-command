@@ -12,6 +12,8 @@ export interface NetHandlers {
   onClose?: () => void;
 }
 
+const CONNECT_HINT = 'Cannot reach the room server. It may be waking up. Wait a moment, then try again.';
+
 interface ServerMessage {
   t?: string;
   code?: string;
@@ -45,7 +47,7 @@ export class NetClient {
         ws = new WebSocket(this.url);
       } catch {
         this.opening = null;
-        reject(new Error('Cannot open a connection.'));
+        reject(new Error(CONNECT_HINT));
         return;
       }
       this.ws = ws;
@@ -59,7 +61,7 @@ export class NetClient {
         if (!settled) {
           settled = true;
           this.opening = null;
-          reject(new Error('Cannot reach the multiplayer server.'));
+          reject(new Error(CONNECT_HINT));
         }
       };
       ws.onclose = () => {
@@ -67,7 +69,7 @@ export class NetClient {
         if (!settled) {
           settled = true;
           this.opening = null;
-          reject(new Error('Cannot reach the multiplayer server.'));
+          reject(new Error(CONNECT_HINT));
         }
         if (!this.leaving) this.handlers.onClose?.();
       };

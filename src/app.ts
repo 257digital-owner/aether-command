@@ -46,6 +46,7 @@ export class App {
   private menuModalKind: ModalKind | '' = '';
   private net = new NetClient();
   private onlineAvailable = true;
+  private mpSlowTimer: number | null = null;
   private netRole: NetRole | null = null;
   private netCode = '';
   private netActive = false;
@@ -329,7 +330,8 @@ export class App {
         this.lobby = 'idle';
         this.netRole = null;
         this.netCode = '';
-        if (wasBusy) this.mpResetControls('Connection to the multiplayer server was lost.', 'err', wasJoin ? 'join' : 'host');
+        this.mpStopSlow();
+        if (wasBusy) this.mpResetControls('Connection to the room server was lost. Wait a moment, then try again.', 'err', wasJoin ? 'join' : 'host');
       },
     };
   }
@@ -339,10 +341,13 @@ export class App {
     this.audio.init();
     this.audio.play('click');
     this.net.leave();
+    this.mpStopSlow();
     this.lobby = 'idle';
     this.netRole = null;
     this.netCode = '';
     this.openModal('mp');
+    // Start waking the free room server while the player reads or types a code.
+    void fetch('/api/online', { cache: 'no-store' }).catch(() => {});
   }
 
   private mpEl<T extends HTMLElement>(sel: string): T | null {
@@ -369,6 +374,7 @@ export class App {
   }
 
   private mpShowHosting(code: string): void {
+    this.mpStopSlow();
     const wrap = this.mpEl('#mp-code-wrap');
     if (wrap) wrap.classList.remove('hidden');
     const codeEl = this.mpEl('#mp-code');
@@ -381,8 +387,27 @@ export class App {
     this.mpHostStatus('Waiting for your opponent to join...', 'ok');
   }
 
+  /** Shows a waking-up hint when connecting to the room server takes a while. */
+  private mpStartSlow(target: 'host' | 'join'): void {
+    this.mpStopSlow();
+    this.mpSlowTimer = window.setTimeout(() => {
+      this.mpSlowTimer = null;
+      const hint = 'The room server may be waking up. This can take about a minute. Please wait...';
+      if (target === 'host' && this.lobby === 'creating') this.mpHostStatus(hint, 'warn');
+      else if (target === 'join' && this.lobby === 'joining') this.mpJoinStatus(hint, 'warn');
+    }, 4000);
+  }
+
+  private mpStopSlow(): void {
+    if (this.mpSlowTimer !== null) {
+      window.clearTimeout(this.mpSlowTimer);
+      this.mpSlowTimer = null;
+    }
+  }
+
   /** Re-enables lobby controls after an error or disconnect. */
   private mpResetControls(message: string, tone: string, target: 'host' | 'join' = 'host'): void {
+    this.mpStopSlow();
     const create = this.mpEl<HTMLButtonElement>('#mp-create');
     if (create) create.disabled = false;
     const join = this.mpEl<HTMLButtonElement>('#mp-join');
@@ -407,11 +432,12 @@ export class App {
     const create = this.mpEl<HTMLButtonElement>('#mp-create');
     if (create) create.disabled = true;
     this.mpHostStatus('Opening room...', '');
+    this.mpStartSlow('host');
     try {
       await this.net.createRoom();
     } catch (err) {
       this.lobby = 'idle';
-      this.mpResetControls(err instanceof Error ? err.message : 'Cannot reach the multiplayer server.', 'err', 'host');
+      this.mpResetControls(err instanceof Error ? err.message : 'Cannot reach the room server. It may be waking up. Wait a moment, then try again.', 'err', 'host');
     }
   }
 
@@ -432,11 +458,12 @@ export class App {
     this.lobby = 'joining';
     this.mpSetJoinBusy(true);
     this.mpJoinStatus('Looking for room...', '');
+    this.mpStartSlow('join');
     try {
       await this.net.joinRoom(code);
     } catch (err) {
       this.lobby = 'idle';
-      this.mpResetControls(err instanceof Error ? err.message : 'Cannot reach the multiplayer server.', 'err', 'join');
+      this.mpResetControls(err instanceof Error ? err.message : 'Cannot reach the room server. It may be waking up. Wait a moment, then try again.', 'err', 'join');
     }
   }
 
@@ -459,6 +486,7 @@ export class App {
   }
 
   private onLobbyError(message: string): void {
+    this.mpStopSlow();
     const wasJoin = this.lobby === 'joining';
     const wasBusy = this.lobby !== 'idle';
     this.lobby = 'idle';
