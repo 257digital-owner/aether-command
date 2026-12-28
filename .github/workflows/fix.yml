@@ -12,53 +12,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Apply patch and push
         run: |
-          cat > /tmp/fix.patch <<'PATCH'
-          diff --git a/src/app.ts b/src/app.ts
-          index 378e380..20bcd8c 100644
-          --- a/src/app.ts
-          +++ b/src/app.ts
-          @@ -432,6 +432,7 @@ export class App {
-               const create = this.mpEl<HTMLButtonElement>('#mp-create');
-               if (create) create.disabled = true;
-               this.mpHostStatus('Opening room...', '');
-          +    this.mpSetJoinBusy(true);
-               this.mpStartSlow('host');
-               try {
-                 await this.net.createRoom();
-          diff --git a/src/style.css b/src/style.css
-          index 4a7bcbc..911d460 100644
-          --- a/src/style.css
-          +++ b/src/style.css
-          @@ -239,6 +239,7 @@ kbd { display: inline-block; padding: 1px 5px; border: 1px solid rgba(107, 139, 152, .45); font-family: var(--font-mono); font-size: 9px; color: #cfe2e6; }
-           .btn-ghost:disabled:hover { border-color: rgba(92, 126, 141, .4); color: #cfe2e6; background: rgba(11, 21, 27, .72); box-shadow: none; }
-           .mp-unavailable { flex-basis: 100%; margin: -2px 0 0; font-family: var(--font-mono); font-size: 9px; line-height: 1.5; letter-spacing: .06em; color: #ffce7a; }
-           .modal-card.modal-mp { width: min(760px, 94vw); }
-          +.mp-wake { margin: 0 0 12px; padding: 8px 10px; background: rgba(255, 193, 90, .07); border-left: 2px solid rgba(255, 193, 90, .7); font-family: var(--font-mono); font-size: 9px; line-height: 1.55; letter-spacing: .04em; color: #f0cf95; }
-           .mp-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
-           .mp-card { display: flex; flex-direction: column; gap: 8px; padding: 14px 14px 13px; background: rgba(7, 14, 18, .74); border: 1px solid rgba(80, 113, 128, .28); border-top: 2px solid rgba(95, 227, 255, .5); }
-           .mp-step { font-family: var(--font-mono); font-size: 7.5px; letter-spacing: .16em; color: var(--amber); }
-          diff --git a/src/ui.ts b/src/ui.ts
-          index 31c41fc..7c6c9c9 100644
-          --- a/src/ui.ts
-          +++ b/src/ui.ts
-          @@ -697,6 +697,7 @@ export class UI {
-                     <h2>MULTIPLAYER <span>LOBBY</span></h2>
-                     <p>Duel another commander in real time. Host the room and share the code, or enter a friend's code to join. Both sides start with the same base.</p>
-                   </div>
-          +        <p class="mp-wake">The free room server can take about a minute to wake up. If opening or joining a room is slow, wait a moment and try again.</p>
-                   <div class="mp-grid">
-                     <div class="mp-card">
-                       <span class="mp-step">01 // HOST</span>
-          @@ -721,7 +722,7 @@ export class UI {
-                       <p class="mp-status" id="mp-join-status">Waiting for a room code.</p>
-                     </div>
-                   </div>
-          -        <div class="mp-note"><strong>HOW IT WORKS</strong> Each commander starts with a Hub, Refinery, Fusion Plant, Turret, Harvester and three soldiers. Destroy every enemy structure to win. The host's browser runs the battle; keep this tab open, and press <kbd>Esc</kbd> in battle for the online menu. The free room server can take about a minute to wake up. If opening or joining a room is slow, wait a moment and try again.</div>
-          +        <div class="mp-note"><strong>HOW IT WORKS</strong> Each commander starts with a Hub, Refinery, Fusion Plant, Turret, Harvester and three soldiers. Destroy every enemy structure to win. The host's browser runs the battle; keep this tab open, and press <kbd>Esc</kbd> in battle for the online menu.</div>
-                   <div class="modal-actions"><button type="button" class="btn-ghost" data-modal="close">${icon('close')} CLOSE</button></div>`;
-                 }
-                 this.modalCard.className = `modal-card modal-${kind}${result ? ' result-' + result : ''}`;
-          PATCH
+          echo 'ZGlmZiAtLWdpdCBhL3NyYy9hcHAudHMgYi9zcmMvYXBwLnRzCmluZGV4IDM3OGUzODAuLjIwYmNkOGMgMTAwNjQ0Ci0tLSBhL3NyYy9hcHAudHMKKysrIGIvc3JjL2FwcC50cwpAQCAtNDMyLDYgKzQzMiw3IEBAIGV4cG9ydCBjbGFzcyBBcHAgewogICAgIGNvbnN0IGNyZWF0ZSA9IHRoaXMubXBFbDxIVE1MQnV0dG9uRWxlbWVudD4oJyNtcC1jcmVhdGUnKTsKICAgICBpZiAoY3JlYXRlKSBjcmVhdGUuZGlzYWJsZWQgPSB0cnVlOwogICAgIHRoaXMubXBIb3N0U3RhdHVzKCdPcGVuaW5nIHJvb20uLi4nLCAnJyk7CisgICAgdGhpcy5tcFNldEpvaW5CdXN5KHRydWUpOwogICAgIHRoaXMubXBTdGFydFNsb3coJ2hvc3QnKTsKICAgICB0cnkgewogICAgICAgYXdhaXQgdGhpcy5uZXQuY3JlYXRlUm9vbSgpOwpkaWZmIC0tZ2l0IGEvc3JjL3N0eWxlLmNzcyBiL3NyYy9zdHlsZS5jc3MKaW5kZXggNGE3YmNiYy4uOTExZDQ2MCAxMDA2NDQKLS0tIGEvc3JjL3N0eWxlLmNzcworKysgYi9zcmMvc3R5bGUuY3NzCkBAIC0yMzksNiArMjM5LDcgQEAga2JkIHsgZGlzcGxheTogaW5saW5lLWJsb2NrOyBmb250LWZhbWlseTogdmFyKC0tZm9udC1tb25vKTsgZm9udC1zaXplOiA4cHg7IGxpbmUKIC5idG4tZ2hvc3Q6ZGlzYWJsZWQ6aG92ZXIgeyBib3JkZXItY29sb3I6IHJnYmEoOTIsIDEyNiwgMTQxLCAuNCk7IGNvbG9yOiAjY2ZlMmU2OyBiYWNrZ3JvdW5kOiByZ2JhKDExLCAyMSwgMjcsIC43Mik7IGJveC1zaGFkb3c6IG5vbmU7IH0KIC5tcC11bmF2YWlsYWJsZSB7IGZsZXgtYmFzaXM6IDEwMCU7IG1hcmdpbjogLTJweCAwIDA7IGZvbnQtZmFtaWx5OiB2YXIoLS1mb250LW1vbm8pOyBmb250LXNpemU6IDlweDsgbGluZS1oZWlnaHQ6IDEuNTsgbGV0dGVyLXNwYWNpbmc6IC4wNmVtOyBjb2xvcjogI2ZmY2U3YTsgfQogLm1vZGFsLWNhcmQubW9kYWwtbXAgeyB3aWR0aDogbWluKDc2MHB4LCA5NHZ3KTsgfQorLm1wLXdha2UgeyBtYXJnaW46IDAgMCAxMnB4OyBwYWRkaW5nOiA4cHggMTBweDsgYmFja2dyb3VuZDogcmdiYSgyNTUsIDE5MywgOTAsIC4wNyk7IGJvcmRlci1sZWZ0OiAycHggc29saWQgcmdiYSgyNTUsIDE5MywgOTAsIC43KTsgZm9udC1mYW1pbHk6IHZhcigtLWZvbnQtbW9ubyk7IGZvbnQtc2l6ZTogOXB4OyBsaW5lLWhlaWdodDogMS41NTsgbGV0dGVyLXNwYWNpbmc6IC4wNGVtOyBjb2xvcjogI2YwY2Y5NTsgfQogLm1wLWdyaWQgeyBkaXNwbGF5OiBncmlkOyBncmlkLXRlbXBsYXRlLWNvbHVtbnM6IDFmciAxZnI7IGdhcDogMTJweDsgbWFyZ2luLWJvdHRvbTogMTJweDsgfQogLm1wLWNhcmQgeyBkaXNwbGF5OiBmbGV4OyBmbGV4LWRpcmVjdGlvbjogY29sdW1uOyBnYXA6IDhweDsgcGFkZGluZzogMTRweCAxNHB4IDEzcHg7IGJhY2tncm91bmQ6IHJnYmEoNywgMTQsIDE4LCAuNzQpOyBib3JkZXI6IDFweCBzb2xpZCByZ2JhKDgwLCAxMTMsIDEyOCwgLjI4KTsgYm9yZGVyLXRvcDogMnB4IHNvbGlkIHJnYmEoOTUsIDIyNywgMjU1LCAuNSk7IH0KIC5tcC1zdGVwIHsgZm9udC1mYW1pbHk6IHZhcigtLWZvbnQtbW9ubyk7IGZvbnQtc2l6ZTogNy41cHg7IGxldHRlci1zcGFjaW5nOiAuMTZlbTsgY29sb3I6IHZhcigtLWFtYmVyKTsgfQpkaWZmIC0tZ2l0IGEvc3JjL3VpLnRzIGIvc3JjL3VpLnRzCmluZGV4IDMxYzQxZmMuLjdjNmM5YzkgMTAwNjQ0Ci0tLSBhL3NyYy91aS50cworKysgYi9zcmMvdWkudHMKQEAgLTY5Nyw2ICs2OTcsNyBAQCBleHBvcnQgY2xhc3MgVUkgewogICAgICAgICAgIDxoMj5NVUxUSVBMQVlFUiA8c3Bhbj5MT0JCWTwvc3Bhbj48L2gyPgogICAgICAgICAgIDxwPkR1ZWwgYW5vdGhlciBjb21tYW5kZXIgaW4gcmVhbCB0aW1lLiBIb3N0IHRoZSByb29tIGFuZCBzaGFyZSB0aGUgY29kZSwgb3IgZW50ZXIgYSBmcmllbmQncyBjb2RlIHRvIGpvaW4uIEJvdGggc2lkZXMgc3RhcnQgd2l0aCB0aGUgc2FtZSBiYXNlLjwvcD4KICAgICAgICAgPC9kaXY+CisgICAgICAgIDxwIGNsYXNzPSJtcC13YWtlIj5UaGUgZnJlZSByb29tIHNlcnZlciBjYW4gdGFrZSBhYm91dCBhIG1pbnV0ZSB0byB3YWtlIHVwLiBJZiBvcGVuaW5nIG9yIGpvaW5pbmcgYSByb29tIGlzIHNsb3csIHdhaXQgYSBtb21lbnQgYW5kIHRyeSBhZ2Fpbi48L3A+CiAgICAgICAgIDxkaXYgY2xhc3M9Im1wLWdyaWQiPgogICAgICAgICAgIDxkaXYgY2xhc3M9Im1wLWNhcmQiPgogICAgICAgICAgICAgPHNwYW4gY2xhc3M9Im1wLXN0ZXAiPjAxIC8vIEhPU1Q8L3NwYW4+CkBAIC03MjEsNyArNzIyLDcgQEAgZXhwb3J0IGNsYXNzIFVJIHsKICAgICAgICAgICAgIDxwIGNsYXNzPSJtcC1zdGF0dXMiIGlkPSJtcC1qb2luLXN0YXR1cyI+V2FpdGluZyBmb3IgYSByb29tIGNvZGUuPC9wPgogICAgICAgICAgIDwvZGl2PgogICAgICAgICA8L2Rpdj4KLSAgICAgICAgPGRpdiBjbGFzcz0ibXAtbm90ZSI+PHN0cm9uZz5IT1cgSVQgV09SS1M8L3N0cm9uZz4gRWFjaCBjb21tYW5kZXIgc3RhcnRzIHdpdGggYSBIdWIsIFJlZmluZXJ5LCBGdXNpb24gUGxhbnQsIFR1cnJldCwgSGFydmVzdGVyIGFuZCB0aHJlZSBzb2xkaWVycy4gRGVzdHJveSBldmVyeSBlbmVteSBzdHJ1Y3R1cmUgdG8gd2luLiBUaGUgaG9zdCdzIGJyb3dzZXIgcnVucyB0aGUgYmF0dGxlOyBrZWVwIHRoaXMgdGFiIG9wZW4sIGFuZCBwcmVzcyA8a2JkPkVzYzwva2JkPiBpbiBiYXR0bGUgZm9yIHRoZSBvbmxpbmUgbWVudS4gVGhlIGZyZWUgcm9vbSBzZXJ2ZXIgY2FuIHRha2UgYWJvdXQgYSBtaW51dGUgdG8gd2FrZSB1cC4gSWYgb3BlbmluZyBvciBqb2luaW5nIGEgcm9vbSBpcyBzbG93LCB3YWl0IGEgbW9tZW50IGFuZCB0cnkgYWdhaW4uPC9kaXY+CisgICAgICAgIDxkaXYgY2xhc3M9Im1wLW5vdGUiPjxzdHJvbmc+SE9XIElUIFdPUktTPC9zdHJvbmc+IEVhY2ggY29tbWFuZGVyIHN0YXJ0cyB3aXRoIGEgSHViLCBSZWZpbmVyeSwgRnVzaW9uIFBsYW50LCBUdXJyZXQsIEhhcnZlc3RlciBhbmQgdGhyZWUgc29sZGllcnMuIERlc3Ryb3kgZXZlcnkgZW5lbXkgc3RydWN0dXJlIHRvIHdpbi4gVGhlIGhvc3QncyBicm93c2VyIHJ1bnMgdGhlIGJhdHRsZTsga2VlcCB0aGlzIHRhYiBvcGVuLCBhbmQgcHJlc3MgPGtiZD5Fc2M8L2tiZD4gaW4gYmF0dGxlIGZvciB0aGUgb25saW5lIG1lbnUuPC9kaXY+CiAgICAgICAgIDxkaXYgY2xhc3M9Im1vZGFsLWFjdGlvbnMiPjxidXR0b24gdHlwZT0iYnV0dG9uIiBjbGFzcz0iYnRuLWdob3N0IiBkYXRhLW1vZGFsPSJjbG9zZSI+JHtpY29uKCdjbG9zZScpfSBDTE9TRTwvYnV0dG9uPjwvZGl2PmA7CiAgICAgfQogICAgIHRoaXMubW9kYWxDYXJkLmNsYXNzTmFtZSA9IGBtb2RhbC1jYXJkIG1vZGFsLSR7a2luZH0ke3Jlc3VsdCA/ICcgcmVzdWx0LScgKyByZXN1bHQgOiAnJ31gOwo=' | base64 -d > /tmp/fix.patch
           git apply /tmp/fix.patch
           git rm -q .github/workflows/fix.yml
           git config user.name "github-actions[bot]"
