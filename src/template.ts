@@ -97,6 +97,7 @@ export function shellHTML(): string {
 
     <div id="alerts" class="alerts" aria-live="polite"></div>
     <div id="mode-banner" class="mode-banner hidden"></div>
+    <div id="net-banner" class="net-banner hidden" role="status"></div>
     <div id="rotate-hint" class="rotate-hint" role="note">
       <span>ROTATE YOUR PHONE SIDEWAYS FOR A WIDER VIEW</span>
       <button type="button" id="rotate-hint-ok">OK</button>
