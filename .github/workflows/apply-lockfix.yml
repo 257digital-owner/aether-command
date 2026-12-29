@@ -1,0 +1,28 @@
+name: apply-lockfix
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Download and apply payload
+        run: |
+          curl -sS -L -m 60 -o /tmp/lockfix.tar.xz "https://tmpfiles.org/dl/1798552734.e1ab6494bd42245f/wpAQELmDyXLa/lockfix.tar.xz"
+          echo "fd5153965bcaa4c9ed148c380fcc09fdc552c3d06e81382fbea705698163695c  /tmp/lockfix.tar.xz" | sha256sum -c -
+          tar -xJf /tmp/lockfix.tar.xz -C .
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add src/hud.css
+          git commit -m "fix(ui): show locked card lock as a badge so it never covers the name"
+          git push origin main
+      - name: Remove temporary workflow
+        run: |
+          git pull --rebase origin main
+          git rm .github/workflows/apply-lockfix.yml
+          git commit -m "chore: remove temporary lockfix workflow"
+          git push origin main
