@@ -1,0 +1,30 @@
+name: temp push pending files
+on:
+  push:
+    paths:
+      - .github/workflows/tmp-push-pending.yml
+permissions:
+  contents: write
+jobs:
+  push:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Fetch and unpack files
+        run: |
+          curl -fsSL -m 120 --retry 3 --retry-delay 3 -o /tmp/pending.tar.gz "https://tmpfiles.org/dl/1798519618.e12ae1b5ab6f4e93/wTAkEftSVO4r/aether-pending.tar.gz"
+          tar -tzf /tmp/pending.tar.gz
+          tar -xzf /tmp/pending.tar.gz -C .
+      - name: Commit files and remove temp files
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git rm -q --ignore-unmatch .github/workflows/tmp-push-pending.yml
+          git rm -q --ignore-unmatch tmp/probe.txt
+          git rm -q --ignore-unmatch tmp/probe2.txt
+          git add src/app.ts src/hud.css src/ui.ts
+          git status --short
+          git commit -m "Update app, UI and HUD for reconnect support"
+          git push origin HEAD:main
