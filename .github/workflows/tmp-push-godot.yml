@@ -1,0 +1,25 @@
+name: tmp-push-godot
+on:
+  push:
+    paths:
+      - .github/workflows/tmp-push-godot.yml
+permissions:
+  contents: write
+jobs:
+  push:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Fetch, extract and commit
+        run: |
+          set -e
+          curl -fsSL -o /tmp/aether-godot.tar.gz "https://tmpfiles.org/dl/1798521306.5b48a8a189867fd0/w5ALE4XfAMJt/aether-godot.tar.gz"
+          tar -xzf /tmp/aether-godot.tar.gz -C .
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git rm -q .github/workflows/tmp-push-godot.yml
+          git add README.md .gitignore godot
+          git commit -m "Add Godot 4 project port of Aether Command"
+          git push origin HEAD:main
