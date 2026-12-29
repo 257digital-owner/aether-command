@@ -125,12 +125,8 @@ export function attachGameServer(httpServer, path = '/ws') {
 
       if (msg.t === 'join') {
         const code = String(msg.code || '').toUpperCase().trim();
-        const code = rooms.has(code) ? code : '';
-        if (!code) {
-          send(ws, { t: 'error', message: 'Room not found. Check the code.' });
-          return;
-        }
         const room = rooms.get(code);
+        if (!room) { send(ws, { t: 'error', message: 'Room not found. Check the code.' }); return; }
         if (room.guest) { send(ws, { t: 'error', message: 'That room already has two players.' }); return; }
         if (room.host === null || !room.host.ws) { send(ws, { t: 'error', message: 'The host is reconnecting. Try again in a moment.' }); return; }
         if (room.host.ws === ws) { send(ws, { t: 'error', message: 'You already host this room.' }); return; }
