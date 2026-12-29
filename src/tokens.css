@@ -1,0 +1,180 @@
+/* ============ Aether Command design tokens ============
+   Every UI colour, font and shape value lives here. Canvas palettes in
+   src/game/data.ts and src/game/map.ts mirror these values. */
+
+:root {
+  /* Surfaces */
+  --bg-void: #03070B;
+  --bg-deep: #071018;
+  --panel: #0B1722;
+  --panel-raised: #11202F;
+  --panel-inset: #050D15;
+  --panel-glass: rgba(9, 20, 30, .88);
+
+  /* Lines */
+  --line-faint: rgba(126, 211, 224, .14);
+  --line: rgba(126, 211, 224, .30);
+  --line-strong: rgba(45, 226, 230, .72);
+
+  /* Text */
+  --text-1: #F2F8FA;
+  --text-2: #B9CEDA;
+  --text-3: #86A0AF;
+
+  /* Factions and accents */
+  --van: #19D7E8;
+  --van-bright: #7CF3FF;
+  --van-deep: #0B6E82;
+  --crm: #FF3B4E;
+  --crm-bright: #FF8291;
+  --crm-deep: #8E1626;
+  --amber: #FFB224;
+  --amber-hover: #FFC85C;
+  --amber-ink: #201300;
+  --success: #3DDB8A;
+  --warning: #FFC24D;
+  --error: #FF4D5E;
+
+  /* Aetherium crystals */
+  --crystal-core: #E8FDFF;
+  --crystal-mid: #4DE8FF;
+  --crystal-edge: #1B7DFF;
+
+  /* Terrain */
+  --terr-low: #1A2A27;
+  --terr-mid: #243A34;
+  --terr-high: #315047;
+
+  /* Hull shading */
+  --hull-top: #42566A;
+  --hull-left: #2A3948;
+  --hull-right: #18242F;
+
+  /* Type */
+  --font-display: 'Rajdhani', 'Barlow', 'Segoe UI', sans-serif;
+  --font-ui: 'Barlow', 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Consolas, monospace;
+
+  /* Shape */
+  --chamfer-lg: 12px;
+  --chamfer-sm: 8px;
+
+  /* Layout */
+  --top-h: 56px;
+  --side-w: 320px;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { color-scheme: dark; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
+html, body, #app {
+  width: 100%; height: 100%; height: 100dvh; overflow: hidden;
+  background: var(--bg-void); color: var(--text-1);
+  font-family: var(--font-ui); font-size: 15px; line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+}
+body { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; overscroll-behavior: none; }
+button { font: inherit; color: inherit; background: none; border: none; cursor: pointer; touch-action: manipulation; }
+button:disabled { cursor: default; }
+button:focus-visible, [tabindex]:focus-visible, input:focus-visible, a:focus-visible {
+  outline: 2px solid var(--line-strong); outline-offset: 2px;
+}
+/* Chamfered controls clip an outside outline, so draw the ring inside them. */
+.btn-deploy:focus-visible, .btn-ghost:focus-visible, .btn-primary:focus-visible, .diff-option:focus-visible,
+.card:focus-visible, .icon-btn:focus-visible, .btn-strike:focus-visible, .action-btn:focus-visible,
+.mp-close:focus-visible, .tab:focus-visible, .drawer-handle:focus-visible, .mp-code-panel .btn-ghost:focus-visible {
+  outline: 2px solid var(--line-strong); outline-offset: -3px;
+}
+svg { display: block; }
+.hidden { display: none !important; }
+::selection { background: rgba(25, 215, 232, .28); color: var(--text-1); }
+
+/* ============ Shared primitives ============ */
+
+/* Chamfer: top right and bottom left */
+.brief-panel {
+  clip-path: polygon(0 0, calc(100% - var(--chamfer-lg)) 0, 100% var(--chamfer-lg), 100% 100%, var(--chamfer-lg) 100%, 0 calc(100% - var(--chamfer-lg)));
+}
+.btn-deploy, .btn-ghost, .btn-primary, .diff-option, .card, .icon-btn, .btn-strike, .action-btn, .mp-card, .mp-code-panel, .selection-panel, .objectives, .minimap-frame, .modal-card {
+  clip-path: polygon(0 0, calc(100% - var(--chamfer-sm)) 0, 100% var(--chamfer-sm), 100% 100%, var(--chamfer-sm) 100%, 0 calc(100% - var(--chamfer-sm)));
+}
+
+kbd {
+  display: inline-block; font-family: var(--font-mono); font-size: 11px; font-weight: 500; line-height: 1.4;
+  letter-spacing: .02em; color: var(--text-2); border: 1px solid var(--line-faint);
+  background: var(--panel-inset); padding: 0 4px; white-space: nowrap;
+}
+
+.eyebrow {
+  font-family: var(--font-mono); font-size: 11px; font-weight: 500; letter-spacing: .18em;
+  color: var(--van); text-transform: uppercase;
+}
+
+/* Buttons */
+.btn-deploy {
+  position: relative; display: inline-flex; align-items: center; justify-content: space-between; gap: 24px;
+  height: 56px; padding: 0 24px 0 28px; min-width: 300px;
+  color: var(--amber-ink); background: linear-gradient(180deg, var(--amber-hover) 0%, var(--amber) 62%, #E89A17 100%);
+  font-family: var(--font-display); font-size: 18px; font-weight: 700; letter-spacing: .1em;
+  overflow: hidden; transition: transform .15s, filter .15s, box-shadow .18s;
+  box-shadow: 0 10px 30px rgba(255, 178, 36, .22);
+}
+.btn-deploy:hover { transform: translateY(-2px); filter: brightness(1.06); box-shadow: 0 14px 38px rgba(255, 178, 36, .36); }
+.btn-deploy:active { transform: translateY(1px) scale(.995); }
+.deploy-arrow { font-family: var(--font-mono); font-size: 20px; font-weight: 500; transition: transform .2s; }
+.btn-deploy:hover .deploy-arrow { transform: translateX(4px); }
+.deploy-glow {
+  position: absolute; top: 0; left: -60%; width: 40%; height: 100%;
+  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, .45), transparent);
+  transform: skewX(-20deg); animation: shine 4.2s ease-in-out infinite; pointer-events: none;
+}
+
+.btn-ghost {
+  display: inline-flex; align-items: center; justify-content: center; gap: 9px;
+  height: 46px; padding: 0 18px; background: var(--panel-glass); border: 1px solid var(--line);
+  color: var(--text-1); font-family: var(--font-ui); font-size: 13px; font-weight: 600;
+  letter-spacing: .09em; text-transform: uppercase; white-space: nowrap;
+  transition: color .15s, border-color .15s, background .15s, box-shadow .15s;
+}
+.btn-ghost svg { width: 18px; height: 18px; flex: none; }
+.btn-ghost:hover:not(:disabled) { border-color: var(--line-strong); color: var(--van-bright); background: var(--panel-raised); }
+.btn-ghost:active:not(:disabled) { transform: translateY(1px); }
+.btn-ghost:disabled { opacity: .42; border-style: dashed; }
+.btn-ghost:disabled:hover { border-color: var(--line); color: var(--text-1); background: var(--panel-glass); }
+.btn-ghost.danger { color: var(--crm-bright); }
+.btn-ghost.danger:hover:not(:disabled) { border-color: var(--error); color: var(--crm-bright); background: rgba(142, 22, 38, .28); }
+
+.btn-primary {
+  display: inline-flex; align-items: center; justify-content: center; gap: 9px;
+  height: 46px; padding: 0 22px; background: linear-gradient(180deg, var(--amber-hover), var(--amber));
+  color: var(--amber-ink); font-family: var(--font-ui); font-size: 14px; font-weight: 700;
+  letter-spacing: .08em; text-transform: uppercase; white-space: nowrap;
+  transition: filter .15s, transform .1s, opacity .15s;
+}
+.btn-primary svg { width: 17px; height: 17px; flex: none; }
+.btn-primary:hover:not(:disabled) { filter: brightness(1.08); }
+.btn-primary:active:not(:disabled) { transform: translateY(1px); }
+.btn-primary:disabled { opacity: .38; filter: saturate(.35); }
+
+/* Panels */
+.glass {
+  background: var(--panel-glass); border: 1px solid var(--line);
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 16px 36px rgba(0, 0, 0, .34);
+}
+
+@keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+@keyframes pulseText { 0%, 100% { opacity: 1; } 50% { opacity: .55; } }
+@keyframes scan { 0% { top: -30px; } 100% { top: 100%; } }
+@keyframes shine { 0%, 55% { left: -60%; } 88%, 100% { left: 130%; } }
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes modalIn { from { opacity: 0; transform: translateY(10px) scale(.985); } to { opacity: 1; transform: none; } }
+@keyframes alertIn { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .001ms !important; animation-iteration-count: 1 !important;
+    transition-duration: .001ms !important; scroll-behavior: auto !important;
+  }
+  .deploy-glow, .radar-sweep, .mini-scan { display: none !important; }
+}

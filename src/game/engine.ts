@@ -10,6 +10,15 @@ import {
   type Vec, type PassablePos,
 } from './map';
 
+let particleCapValue: number | null = null;
+/** Particle budget: 350 on desktop, 180 on coarse-pointer phones. */
+function particleCap(): number {
+  if (particleCapValue === null) {
+    particleCapValue = typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches ? 180 : 350;
+  }
+  return particleCapValue;
+}
+
 export type GameMode = 'demo' | 'play' | 'won' | 'lost';
 export type HarvesterState = 'idle' | 'movingField' | 'harvesting' | 'movingRefinery' | 'unloading';
 
@@ -2397,7 +2406,8 @@ export class Game {
   // ---------------------------------------------------------------- effects
 
   private pushParticle(p: Particle): void {
-    if (this.particles.length >= 700) return;
+    // Pooled particle cap: 350 on desktop, 180 on touch devices (coarse pointer).
+    if (this.particles.length >= particleCap()) return;
     this.particles.push(p);
   }
 

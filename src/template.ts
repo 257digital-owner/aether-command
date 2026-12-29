@@ -37,9 +37,9 @@ export function controlsGridHTML(): string {
 
 export function shellHTML(): string {
   const diff = (id: keyof typeof DIFFICULTIES, sub: string) =>
-    `<button type="button" class="diff-option${id === 'veteran' ? ' active' : ''}" data-diff="${id}">
-      <span class="diff-radio"></span>
-      <span class="diff-text"><strong>${DIFFICULTIES[id].name}</strong><em>${sub}</em></span>
+    `<button type="button" role="radio" aria-checked="${id === 'veteran' ? 'true' : 'false'}" class="diff-option${id === 'veteran' ? ' active' : ''}" data-diff="${id}">
+      <strong>${DIFFICULTIES[id].name}</strong>
+      <em>${sub}</em>
     </button>`;
 
   return `
@@ -57,22 +57,22 @@ export function shellHTML(): string {
         </div>
       </div>
       <div class="topstats">
-        <div class="stat credits">
-          <span class="stat-label">AETHERIUM</span>
-          <div class="stat-value"><i class="gem">◆</i><span id="credits">3,000</span></div>
+        <div class="stat credits pill">
+          <i class="gem">${icon('crystal')}</i>
+          <span class="stat-body"><span class="stat-label">AETHERIUM</span><span class="stat-value" id="credits">3,000</span></span>
         </div>
-        <div class="stat power" id="power-stat">
-          <span class="stat-label">POWER GRID</span>
-          <div class="stat-value"><span id="power-text">40 / 210</span><span class="meter"><i id="power-fill"></i></span></div>
+        <div class="stat power pill" id="power-stat">
+          <i class="stat-ico">${icon('power')}</i>
+          <span class="stat-body"><span class="stat-label">POWER GRID</span><span class="stat-value"><span id="power-text">40 / 210</span><span class="meter"><i id="power-fill"></i></span></span></span>
         </div>
-        <div class="stat dominion">
-          <span class="stat-label" id="dominion-label">DOMINION FORCES</span>
-          <div class="stat-value"><span id="dominion-text">9 TARGETS</span><span class="meter danger"><i id="dominion-fill"></i></span></div>
+        <div class="stat dominion pill">
+          <i class="stat-ico">${icon('target')}</i>
+          <span class="stat-body"><span class="stat-label" id="dominion-label">DOMINION FORCES</span><span class="stat-value"><span id="dominion-text">9 TARGETS</span><span class="meter danger"><i id="dominion-fill"></i></span></span></span>
         </div>
-        <div class="stat timer">
-          <span class="stat-label">MISSION CLOCK</span>
-          <div class="stat-value mono" id="timer">00:00</div>
-        </div>
+      </div>
+      <div class="topclock stat timer">
+        <i class="stat-ico">${icon('clock')}</i>
+        <span class="stat-body"><span class="stat-label">MISSION CLOCK</span><span class="stat-value mono" id="timer">00:00</span></span>
       </div>
       <div class="topactions">
         <div id="net-chip" class="net-chip hidden"></div>
@@ -85,17 +85,22 @@ export function shellHTML(): string {
       </div>
     </header>
 
-    <div class="objectives glass">
-      <div class="eyebrow" id="obj-eyebrow">OPERATION IRON VEIL</div>
-      <div class="obj-primary">
-        <span class="obj-num">01</span>
-        <div>
-          <strong id="obj-title">Destroy the Crimson Dominion</strong>
-          <span id="obj-count">9 structures remaining</span>
+    <div class="objectives glass" id="objectives">
+      <button type="button" class="obj-toggle" id="obj-toggle" aria-expanded="true" aria-controls="obj-body">
+        <span class="eyebrow" id="obj-eyebrow">OPERATION IRON VEIL</span>
+        <span class="obj-toggle-ico">${icon('target')}</span>
+      </button>
+      <div class="obj-body" id="obj-body">
+        <div class="obj-primary">
+          <span class="obj-num">01</span>
+          <div>
+            <strong id="obj-title">Destroy the Crimson Dominion</strong>
+            <span id="obj-count">9 structures remaining</span>
+          </div>
         </div>
+        <div class="obj-bar"><i id="obj-fill"></i></div>
+        <div class="obj-secondary" id="obj-hub"><span class="dot"></span><span>Protect Vanguard Command Hub</span></div>
       </div>
-      <div class="obj-bar"><i id="obj-fill"></i></div>
-      <div class="obj-secondary" id="obj-hub"><span class="dot"></span><span>Protect Vanguard Command Hub</span></div>
     </div>
 
     <div id="alerts" class="alerts" aria-live="polite"></div>
@@ -107,26 +112,33 @@ export function shellHTML(): string {
     </div>
 
     <aside class="sidebar" id="sidebar" aria-label="Command sidebar">
-      <div class="side-head"><span>COMMAND UPLINK</span><span class="side-status"><i></i>LIVE</span></div>
-      <nav class="tabs" role="tablist" aria-label="Build catalog">
-        <button type="button" class="tab active" data-tab="base" role="tab">${icon('hub')}<span>STRUCTURES</span></button>
-        <button type="button" class="tab" data-tab="infantry" role="tab">${icon('rifleman')}<span>INFANTRY</span></button>
-        <button type="button" class="tab" data-tab="vehicle" role="tab">${icon('titan')}<span>ARMOR</span></button>
-      </nav>
-      <div id="cards" class="cards"></div>
-      <div id="bay-status" class="bay-status"></div>
-      <div class="mini-wrap">
-        <div class="mini-head"><span>TACTICAL MAP</span><span id="mini-sector" class="mini-live">S-07 // LIVE</span></div>
-        <div class="minimap-frame">
-          <canvas id="minimap" aria-label="Tactical minimap"></canvas>
-          <div class="mini-scan" aria-hidden="true"></div>
-          <span class="mini-corner tl"></span><span class="mini-corner tr"></span><span class="mini-corner bl"></span><span class="mini-corner br"></span>
+      <button type="button" class="drawer-handle" id="drawer-handle" aria-label="Toggle build menu" aria-expanded="false" aria-controls="drawer-body">
+        <span class="handle-grip" aria-hidden="true"></span>
+        <span class="handle-label">BUILD MENU</span>
+        <span class="handle-chev" aria-hidden="true">${icon('structures')}</span>
+      </button>
+      <div class="side-body" id="drawer-body">
+        <div class="side-head"><span>COMMAND UPLINK</span><span class="side-status"><i></i>LIVE</span></div>
+        <nav class="tabs" role="tablist" aria-label="Build catalog">
+          <button type="button" class="tab active" data-tab="base" role="tab">${icon('structures')}<span>STRUCTURES</span></button>
+          <button type="button" class="tab" data-tab="infantry" role="tab">${icon('infantry')}<span>INFANTRY</span></button>
+          <button type="button" class="tab" data-tab="vehicle" role="tab">${icon('armor')}<span>ARMOR</span></button>
+        </nav>
+        <div id="cards" class="cards"></div>
+        <div id="bay-status" class="bay-status"></div>
+        <div class="mini-wrap">
+          <div class="mini-head"><span>TACTICAL MAP</span><span id="mini-sector" class="mini-live">S-07 // LIVE</span></div>
+          <div class="minimap-frame" id="minimap-frame" role="button" tabindex="0" aria-label="Tactical minimap. Tap to enlarge on phone.">
+            <canvas id="minimap" aria-label="Tactical minimap"></canvas>
+            <div class="mini-scan" aria-hidden="true"></div>
+            <span class="mini-corner tl"></span><span class="mini-corner tr"></span><span class="mini-corner bl"></span><span class="mini-corner br"></span>
+          </div>
+          <div class="mini-coords"><span id="mini-coords">GRID 26 · 31</span><span>CLICK TO JUMP</span></div>
         </div>
-        <div class="mini-coords"><span id="mini-coords">GRID 26 · 31</span><span>CLICK TO JUMP</span></div>
-      </div>
-      <div class="side-hints">
-        <span><kbd>TAB</kbd> CATALOG</span><span><kbd>1–7</kbd> BUILD</span><span><kbd>A</kbd> ATTACK</span>
-        <span><kbd>S</kbd> STOP</span><span><kbd>SPACE</kbd> ALERT</span><span><kbd>ESC</kbd> MENU</span>
+        <div class="side-hints">
+          <span><kbd>TAB</kbd> CATALOG</span><span><kbd>1–7</kbd> BUILD</span><span><kbd>A</kbd> ATTACK</span>
+          <span><kbd>S</kbd> STOP</span><span><kbd>SPACE</kbd> ALERT</span><span><kbd>ESC</kbd> MENU</span>
+        </div>
       </div>
     </aside>
 
@@ -158,10 +170,10 @@ export function shellHTML(): string {
   <!-- ============ MAIN MENU ============ -->
   <div id="menu" class="menu">
     <div class="menu-shade" aria-hidden="true"></div>
-    <div class="menu-scan" aria-hidden="true"></div>
+    <div class="menu-grade" aria-hidden="true"></div>
     <header class="menu-top">
       <div class="menu-brand">
-        <span class="brand-mark small">${icon('brand')}</span>
+        <span class="brand-mark crest">${icon('brand')}</span>
         <div><strong>VANGUARD TACTICAL SYSTEMS</strong><span>TACTICAL OPERATIONS NETWORK // BUILD 2089.12</span></div>
       </div>
       <div class="menu-top-right"><span class="live-dot"></span>LIVE FEED · SECTOR 07 <span class="sep">/</span> <span id="menu-clock">22:47</span></div>
@@ -169,12 +181,12 @@ export function shellHTML(): string {
     <main class="menu-main">
       <section class="hero">
         <div class="hero-kicker"><span></span>TACTICAL COMMAND SIMULATION</div>
-        <h1 class="hero-title">AETHER<br><span>COMMAND</span></h1>
+        <h1 class="hero-title"><span class="title-aether">AETHER</span><span class="title-command">COMMAND</span></h1>
         <div class="hero-tagline"><i></i>HARVEST · FORTIFY · CONQUER</div>
         <p class="hero-copy">A modern real-time strategy skirmish. Mine glowing Aetherium, raise a strike base, and break the Crimson Dominion before they overrun your Command Hub.</p>
         <div class="diff-block">
-          <div class="diff-label"><span>MISSION DIFFICULTY</span><em id="diff-tagline">A fair fight</em></div>
-          <div class="diff-options" id="diff-options">
+          <div class="diff-label"><span>MISSION DIFFICULTY</span><em id="diff-tagline">VETERAN · A fair fight</em></div>
+          <div class="diff-options" id="diff-options" role="radiogroup" aria-label="Mission difficulty">
             ${diff('cadet', 'FIRST DEPLOYMENT')}
             ${diff('veteran', 'INTENDED PLAY')}
             ${diff('commander', 'NO MERCY')}
@@ -183,8 +195,10 @@ export function shellHTML(): string {
         </div>
         <div class="hero-actions">
           <button type="button" id="btn-deploy" class="btn-deploy"><span class="deploy-glow"></span><span class="deploy-label">DEPLOY TO SECTOR 07</span><span class="deploy-arrow">→</span></button>
-          <button type="button" id="btn-mp" class="btn-ghost btn-mp">${icon('network')} MULTIPLAYER 1v1</button>
-          <button type="button" id="btn-manual" class="btn-ghost">${icon('help')} FIELD MANUAL</button>
+          <div class="hero-row">
+            <button type="button" id="btn-mp" class="btn-ghost btn-mp">${icon('network')} MULTIPLAYER 1v1</button>
+            <button type="button" id="btn-manual" class="btn-ghost">${icon('help')} FIELD MANUAL</button>
+          </div>
           <p id="mp-unavailable" class="mp-unavailable hidden">Online 1v1 is not available on this site. Play the skirmish against the AI instead.</p>
         </div>
         <div class="hero-facts">
@@ -219,7 +233,7 @@ export function shellHTML(): string {
     </footer>
   </div>
 
-  <div id="modal-root" class="modal-root hidden" role="dialog" aria-modal="true">
+  <div id="modal-root" class="modal-root hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">
     <div class="modal-backdrop" id="modal-backdrop"></div>
     <div class="modal-card" id="modal-card"></div>
   </div>

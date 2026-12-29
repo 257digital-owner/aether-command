@@ -124,7 +124,7 @@ const ROCKS: { x: number; y: number; r: number }[] = [
   { x: 10.5, y: 16.5, r: 1.5 },
 ];
 
-const CRYSTAL_BED_COL = ['#142b2c', '#173133', '#193638', '#152e30'];
+const CRYSTAL_BED_COL = ['#0F2330', '#122A38', '#173341', '#102635'];
 
 function generateTerrain(): { terrain: Uint8Array; crystals: CrystalNode[] } {
   const terrain = new Uint8Array(MAP_W * MAP_H);
@@ -229,10 +229,11 @@ function fillDiamond(ctx: CanvasRenderingContext2D, cx: number, cy: number, hw: 
   ctx.fill();
 }
 
+// Terrain palette mirrors --terr-low / --terr-mid / --terr-high in tokens.css.
 const GROUND_COLS = [
-  [27, 40, 34], [31, 45, 38], [34, 49, 40], [37, 51, 41], [30, 43, 36],
+  [26, 42, 39], [30, 48, 44], [36, 58, 52], [42, 68, 60], [49, 80, 71],
 ];
-const DRY_COLS = [[54, 52, 42], [60, 55, 43], [48, 46, 38]];
+const DRY_COLS = [[58, 62, 52], [66, 66, 54], [50, 54, 46]];
 
 function mix(a: number[], b: number[], t: number): number[] {
   return [Math.round(a[0] + (b[0] - a[0]) * t), Math.round(a[1] + (b[1] - a[1]) * t), Math.round(a[2] + (b[2] - a[2]) * t)];
@@ -439,9 +440,9 @@ export function buildTerrainCanvas(terrain: Uint8Array): HTMLCanvasElement {
     };
     const shade = rng();
     // Left face (W-BW-BS-S).
-    face(p.W, p.BW, p.BS, p.S, shade > 0.5 ? '#1a2425' : '#1d2828');
+    face(p.W, p.BW, p.BS, p.S, shade > 0.5 ? '#17252D' : '#1B2A32');
     // Right face (S-BS-BE-E).
-    face(p.S, p.BS, p.BE, p.E, shade > 0.5 ? '#2a3635' : '#303c39');
+    face(p.S, p.BS, p.BE, p.E, shade > 0.5 ? '#2A3B45' : '#31444E');
     // Top face.
     ctx.beginPath();
     ctx.moveTo(p.N[0], p.N[1]);
@@ -450,8 +451,8 @@ export function buildTerrainCanvas(terrain: Uint8Array): HTMLCanvasElement {
     ctx.lineTo(p.W[0], p.W[1]);
     ctx.closePath();
     const tg = ctx.createLinearGradient(p.W[0], p.N[1], p.E[0], p.S[1]);
-    tg.addColorStop(0, shade > 0.5 ? '#5c6860' : '#4f5a55');
-    tg.addColorStop(1, '#39443f');
+    tg.addColorStop(0, shade > 0.5 ? '#62757D' : '#546870');
+    tg.addColorStop(1, '#3A4B53');
     ctx.fillStyle = tg;
     ctx.fill();
     // Top highlight / cracks.
@@ -492,7 +493,7 @@ export function buildTerrainCanvas(terrain: Uint8Array): HTMLCanvasElement {
   const corners = [
     tileToIso(0, 0), tileToIso(MAP_W, 0), tileToIso(MAP_W, MAP_H), tileToIso(0, MAP_H),
   ];
-  ctx.strokeStyle = 'rgba(110, 200, 220, 0.18)';
+  ctx.strokeStyle = 'rgba(126, 211, 224, 0.16)';
   ctx.lineWidth = 3;
   ctx.beginPath();
   corners.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
@@ -502,7 +503,7 @@ export function buildTerrainCanvas(terrain: Uint8Array): HTMLCanvasElement {
   // 5. Subtle overall grain/vignette.
   const vg = ctx.createRadialGradient(OX, WORLD_H / 2, 600, OX, WORLD_H / 2, 1900);
   vg.addColorStop(0, 'rgba(0,0,0,0)');
-  vg.addColorStop(1, 'rgba(0, 8, 12, 0.28)');
+  vg.addColorStop(1, 'rgba(3, 7, 11, 0.42)');
   ctx.fillStyle = vg;
   ctx.fillRect(0, 0, WORLD_W, WORLD_H);
 

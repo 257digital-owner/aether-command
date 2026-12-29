@@ -176,6 +176,48 @@ export class UI {
     this.tabs = [...root.querySelectorAll<HTMLButtonElement>('.tab')];
     this.renderCards();
     this.setMenuClock();
+    this.bindShellControls();
+  }
+
+  /** Objectives collapse, phone build drawer and minimap enlarge controls. */
+  private bindShellControls(): void {
+    const narrow = window.matchMedia('(max-width: 1100px)').matches;
+    this.root.querySelector<HTMLButtonElement>('#obj-toggle')?.addEventListener('click', () => {
+      const obj = this.root.querySelector<HTMLElement>('#objectives');
+      const btn = this.root.querySelector<HTMLButtonElement>('#obj-toggle');
+      if (!obj || !btn) return;
+      const open = obj.classList.toggle('is-collapsed') === false;
+      btn.setAttribute('aria-expanded', String(open));
+    });
+    if (narrow) {
+      this.root.querySelector<HTMLElement>('#objectives')?.classList.add('is-collapsed');
+      this.root.querySelector<HTMLButtonElement>('#obj-toggle')?.setAttribute('aria-expanded', 'false');
+    }
+    const sidebar = this.root.querySelector<HTMLElement>('#sidebar');
+    const handle = this.root.querySelector<HTMLButtonElement>('#drawer-handle');
+    handle?.addEventListener('click', () => {
+      if (!sidebar || !handle) return;
+      const open = sidebar.classList.toggle('drawer-open');
+      this.hud.classList.toggle('drawer-open', open);
+      handle.setAttribute('aria-expanded', String(open));
+    });
+    const mini = this.root.querySelector<HTMLElement>('#minimap-frame');
+    const wrap = this.root.querySelector<HTMLElement>('.mini-wrap');
+    if (mini && wrap) {
+      const canGrow = () => window.matchMedia('(max-width: 780px), (max-height: 520px) and (orientation: landscape)').matches;
+      const toggle = () => { if (canGrow()) wrap.classList.toggle('is-open'); };
+      mini.addEventListener('dblclick', toggle);
+      mini.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } });
+      // On phones a quick tap enlarges the minimap; a drag still pans it.
+      let downAt: { x: number; y: number; t: number } | null = null;
+      mini.addEventListener('pointerdown', (e) => { downAt = { x: e.clientX, y: e.clientY, t: performance.now() }; }, true);
+      mini.addEventListener('pointerup', (e) => {
+        if (!downAt || !canGrow()) return;
+        const moved = Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y);
+        if (moved < 6 && performance.now() - downAt.t < 350) toggle();
+        downAt = null;
+      }, true);
+    }
   }
 
   setMenuClock(): void {
@@ -208,7 +250,9 @@ export class UI {
   setDifficulty(id: DifficultyId): void {
     const d = DIFFICULTIES[id];
     this.diffOptions.querySelectorAll<HTMLButtonElement>('.diff-option').forEach((b) => {
-      b.classList.toggle('active', b.dataset.diff === id);
+      const on = b.dataset.diff === id;
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-checked', String(on));
     });
     this.diffTagline.textContent = `${d.name} · ${d.tagline}`;
     this.diffDetail.textContent = d.detail;
@@ -280,7 +324,7 @@ export class UI {
           <span class="card-body">
             <strong class="card-name">${def.name}</strong>
             <span class="card-role">${def.role}</span>
-            <span class="card-cost"><i class="gem">◆</i><b>${def.cost}</b></span>
+            <span class="card-cost"><i class="gem">${icon('crystal')}</i><b>${def.cost}</b></span>
           </span>
           <span class="card-key">${i + 1}</span>
           <span class="card-lock">${icon('lock')}</span>
@@ -355,6 +399,12 @@ export class UI {
       this.btnStrike.classList.toggle('is-locked', !info.unlocked);
       this.btnStrike.classList.toggle('is-cooling', info.unlocked && info.cooldown > 0);
       this.btnStrike.disabled = !info.unlocked || info.cooldown > 0;
+    }
+    if (info.unlocked && info.cooldown > 0) {
+      const pct = Math.max(0, Math.min(1, 1 - info.cooldown / 70));
+      this.btnStrike.style.setProperty('--cool', pct.toFixed(3));
+    } else if (info.unlocked) {
+      this.btnStrike.style.setProperty('--cool', '0');
     }
     let label = 'ORBITAL STRIKE';
     if (!info.unlocked) label = 'STRIKE OFFLINE';
@@ -688,7 +738,7 @@ export class UI {
       html = `
         <div class="modal-head">
           <span class="eyebrow">FIELD MANUAL // CONTROLS</span>
-          <h2>COMMAND <span>SHEET</span></h2>
+          <h2 id="modal-title">COMMAND <span>SHEET</span></h2>
           <p>Everything a sector commander needs. The sidebar queues production. The battlefield takes orders with the mouse, keyboard, or touch.</p>
         </div>
         ${controlsGridHTML()}
@@ -703,7 +753,7 @@ export class UI {
       html = `
         <div class="modal-head">
           <span class="eyebrow">OPERATION PAUSED</span>
-          <h2>TACTICAL <span>HOLD</span></h2>
+          <h2 id="modal-title">TACTICAL <span>HOLD</span></h2>
           <p>Mission clock <b>${formatTime(game.time)}</b> · Difficulty <b>${DIFFICULTIES[game.difficulty].name}</b> · ${game.remainingEnemyBuildings()} Dominion structures remain.</p>
         </div>
         ${controlsGridHTML()}
@@ -728,7 +778,7 @@ export class UI {
       html = `
         <div class="modal-head result">
           <span class="eyebrow">${eyebrow}</span>
-          <h2>${result === 'win' ? 'SECTOR <span>SECURED</span>' : 'COMMAND HUB <span class="bad">LOST</span>'}</h2>
+          <h2 id="modal-title">${result === 'win' ? 'SECTOR <span>SECURED</span>' : 'COMMAND HUB <span class="bad">LOST</span>'}</h2>
           <p>${copy}</p>
         </div>
         <div class="result-stats">
@@ -751,7 +801,7 @@ export class UI {
       html = `
         <div class="modal-head">
           <span class="eyebrow">ONLINE 1v1 // LINK ACTIVE</span>
-          <h2>TACTICAL <span>MENU</span></h2>
+          <h2 id="modal-title">TACTICAL <span>MENU</span></h2>
           <p>Battle clock <b>${formatTime(game.time)}</b> · ${game.remainingEnemyBuildings()} enemy structures remain. The battle keeps running while this menu is open.</p>
         </div>
         <div class="modal-actions split">
@@ -763,7 +813,7 @@ export class UI {
       html = `
         <div class="modal-head">
           <span class="eyebrow">${notice?.eyebrow ?? 'CONNECTION LOST'}</span>
-          <h2>${notice?.title ?? 'LINK <span class="bad">SEVERED</span>'}</h2>
+          <h2 id="modal-title">${notice?.title ?? 'LINK <span class="bad">SEVERED</span>'}</h2>
           <p>${notice?.body ?? 'The connection to the other commander was lost.'}</p>
         </div>
         <div class="modal-actions">
@@ -771,38 +821,47 @@ export class UI {
         </div>`;
     } else if (kind === 'mp') {
       html = `
-        <div class="modal-head">
-          <span class="eyebrow">TACTICAL NET // ONLINE 1v1</span>
-          <h2>MULTIPLAYER <span>LOBBY</span></h2>
-          <p>Duel another commander in real time. Host the room and share the code, or enter a friend's code to join. Both sides start with the same base.</p>
+        <div class="mp-head">
+          <div class="modal-head">
+            <span class="eyebrow">TACTICAL NET // ONLINE 1v1</span>
+            <h2 id="modal-title">MULTIPLAYER <span>LOBBY</span></h2>
+            <p>Duel another commander in real time. Host the room and share the code, or enter a friend's code to join. Both sides start with the same base.</p>
+          </div>
+          <button type="button" class="mp-close" data-modal="close" aria-label="Close multiplayer lobby">${icon('close')}</button>
         </div>
-        <p class="mp-wake">The free room server can take about a minute to wake up. If opening or joining a room is slow, wait a moment and try again.</p>
+        <div class="mp-wake" role="note">${icon('clock')}<span>The free room server can take about a minute to wake up. If opening or joining a room is slow, wait a moment and try again.</span></div>
         <div class="mp-grid">
-          <div class="mp-card">
-            <span class="mp-step">01 // HOST</span>
+          <div class="mp-card host" id="mp-host-card">
+            <span class="mp-crest" aria-hidden="true">${icon('shield')}</span>
+            <span class="mp-step"><b>01</b> // HOST</span>
             <h3>CREATE ROOM</h3>
             <p>You command the <b>Vanguard</b>. Your opponent joins as the <b>Crimson Dominion</b>.</p>
             <button type="button" class="btn-primary" data-mp="create" id="mp-create">${icon('network')} CREATE ROOM</button>
-            <div class="mp-code-wrap hidden" id="mp-code-wrap">
-              <span>ROOM CODE</span>
-              <strong class="mp-code" id="mp-code">----</strong>
-              <button type="button" class="btn-ghost" data-mp="copy" id="mp-copy">COPY CODE</button>
+            <div class="mp-code-panel hidden" id="mp-code-wrap">
+              <div><span>ROOM CODE</span><br><strong class="mp-code" id="mp-code">----</strong></div>
+              <button type="button" class="btn-ghost" data-mp="copy" id="mp-copy" aria-label="Copy room code">${icon('copy')}<span>COPY</span></button>
             </div>
-            <p class="mp-status" id="mp-host-status">Create a room to get a share code.</p>
+            <p class="mp-status-row"><span class="mp-status-ico" id="mp-host-ico" aria-hidden="true"></span><span class="mp-status" id="mp-host-status" role="status" aria-live="polite">Create a room to get a share code.</span></p>
           </div>
-          <div class="mp-card">
-            <span class="mp-step">02 // GUEST</span>
+          <div class="mp-vs" aria-hidden="true"><span><b>VS</b></span></div>
+          <div class="mp-card guest" id="mp-guest-card">
+            <span class="mp-crest" aria-hidden="true">${icon('target')}</span>
+            <span class="mp-step"><b>02</b> // GUEST</span>
             <h3>JOIN ROOM</h3>
-            <p>You command the <b>Crimson Dominion</b>. Enter the 4-character room code from your opponent.</p>
-            <div class="mp-join-row">
-              <input type="text" id="mp-code-input" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="CODE" aria-label="Room code" />
-              <button type="button" class="btn-primary" data-mp="join" id="mp-join">JOIN</button>
+            <p>You command the <b>Crimson Dominion</b>. Enter the room code from your opponent.</p>
+            <div class="mp-join-col">
+              <input type="text" id="mp-code-input" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ENTER CODE" aria-label="Room code" aria-invalid="false" />
+              <button type="button" class="btn-primary" data-mp="join" id="mp-join" disabled>${icon('forward')} JOIN ROOM</button>
             </div>
-            <p class="mp-status" id="mp-join-status">Waiting for a room code.</p>
+            <p class="mp-status-row"><span class="mp-status-ico" id="mp-join-ico" aria-hidden="true"></span><span class="mp-status" id="mp-join-status" role="status" aria-live="polite">Enter the room code to join.</span></p>
           </div>
         </div>
         <div class="mp-note"><strong>HOW IT WORKS</strong> Each commander starts with a Hub, Refinery, Fusion Plant, Turret, Harvester and three soldiers. Destroy every enemy structure to win. The host's browser runs the battle; keep this tab open, and press <kbd>Esc</kbd> in battle for the online menu.</div>
-        <div class="modal-actions"><button type="button" class="btn-ghost" data-modal="close">${icon('close')} CLOSE</button></div>`;
+        <div class="mp-steps" aria-label="How online 1v1 works">
+          <div><span>1</span><div><strong>Create or join</strong><em>Host makes a room, guest enters the code</em></div></div>
+          <div><span>2</span><div><strong>Share the code</strong><em>Send the 4-character code to your friend</em></div></div>
+          <div><span>3</span><div><strong>Battle starts</strong><em>Both commanders deploy at once</em></div></div>
+        </div>`;
     }
     this.modalCard.className = `modal-card modal-${kind}${result ? ' result-' + result : ''}`;
     this.modalCard.innerHTML = html;
@@ -814,6 +873,23 @@ export class UI {
     this.modalRoot.classList.add('hidden');
     this.modalRoot.dataset.kind = '';
     this.modalCard.innerHTML = '';
+  }
+
+  /** Updates the lobby status icon and live tone for a status line. */
+  setLobbyStatus(target: 'host' | 'join', tone: string): void {
+    const ico = this.modalCard.querySelector<HTMLElement>(target === 'join' ? '#mp-join-ico' : '#mp-host-ico');
+    if (!ico) return;
+    ico.className = 'mp-status-ico';
+    if (tone === 'busy') { ico.classList.add('is-spin'); ico.innerHTML = icon('restart'); }
+    else if (tone === 'ok') { ico.classList.add('is-ok'); ico.innerHTML = icon('check'); }
+    else if (tone === 'err') { ico.classList.add('is-err'); ico.innerHTML = icon('warning'); }
+    else if (tone === 'warn') { ico.classList.add('is-warn'); ico.innerHTML = icon('warning'); }
+    else { ico.innerHTML = ''; }
+  }
+
+  /** Flips the guest card into its joined state. */
+  setLobbyGuestJoined(joined: boolean): void {
+    this.modalCard.querySelector<HTMLElement>('#mp-guest-card')?.classList.toggle('is-success', joined);
   }
 
   modalKind(): string {

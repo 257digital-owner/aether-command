@@ -66,6 +66,7 @@ export class Renderer {
   private crystalLayouts = new Map<number, { rx: number; ry: number; h: number; w: number; tilt: number }[]>();
   private entBuf: { y: number; b: Building | null; u: Unit | null; x: number; wy: number }[] = [];
   private entPool: { y: number; b: Building | null; u: Unit | null; x: number; wy: number }[] = [];
+  private reduced = typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   constructor(canvas: HTMLCanvasElement, mini: HTMLCanvasElement, game: Game) {
     this.canvas = canvas;
@@ -90,7 +91,9 @@ export class Renderer {
   resize(): void {
     const rect = this.canvas.getBoundingClientRect();
     const smallScreen = Math.min(window.innerWidth || 9999, window.innerHeight || 9999) <= 520;
-    this.dpr = Math.min(smallScreen ? 1.5 : 2, window.devicePixelRatio || 1);
+    // Device pixel ratio cap: 2 on desktop, 1.75 on phones.
+    this.dpr = Math.min(smallScreen ? 1.75 : 2, window.devicePixelRatio || 1);
+    this.reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const nw = Math.max(320, Math.round(rect.width || 960));
     const nh = Math.max(240, Math.round(rect.height || 600));
     if (nw !== this.w || nh !== this.h) {
@@ -105,6 +108,7 @@ export class Renderer {
   // ---------------------------------------------------------------- camera
 
   addShake(n: number): void {
+    if (this.reduced) return;
     this.shake = Math.min(18, Math.max(this.shake, n));
   }
 
@@ -160,7 +164,7 @@ export class Renderer {
   // ---------------------------------------------------------------- main render
 
   render(dt: number): void {
-    this.ambient += dt;
+    if (!this.reduced) this.ambient += dt;
     this.painter.ambient = this.ambient;
     this.units.ambient = this.ambient;
     if (this.shake > 0.02) this.shake *= Math.exp(-dt * 7.5); else this.shake = 0;
@@ -168,14 +172,14 @@ export class Renderer {
     const { w, h, dpr, cam } = this;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
-    // Deep backdrop with a soft radial glow.
-    ctx.fillStyle = '#04090c';
+    // Deep backdrop with a soft radial glow (mirrors --bg-void and crystal light).
+    ctx.fillStyle = '#03070B';
     ctx.fillRect(0, 0, w, h);
     const bgKey = `${w}x${h}`;
     if (!this.bgGrad || this.bgGradKey !== bgKey) {
       const bg = ctx.createRadialGradient(w * 0.5, h * 0.55, 40, w * 0.5, h * 0.55, Math.max(w, h) * 0.75);
-      bg.addColorStop(0, 'rgba(20,44,54,0.55)');
-      bg.addColorStop(1, 'rgba(3,7,10,0)');
+      bg.addColorStop(0, 'rgba(18,54,66,0.55)');
+      bg.addColorStop(1, 'rgba(3,7,11,0)');
       this.bgGrad = bg;
       this.bgGradKey = bgKey;
     }
@@ -279,9 +283,9 @@ export class Renderer {
     c.width = 64; c.height = 64;
     const g = c.getContext('2d')!;
     const gr = g.createRadialGradient(32, 32, 1, 32, 32, 31);
-    gr.addColorStop(0, 'rgb(84, 226, 255)');
-    gr.addColorStop(0.55, 'rgba(40, 170, 230, 0.42)');
-    gr.addColorStop(1, 'rgba(20, 100, 160, 0)');
+    gr.addColorStop(0, 'rgb(77, 232, 255)');
+    gr.addColorStop(0.55, 'rgba(27, 125, 255, 0.38)');
+    gr.addColorStop(1, 'rgba(10, 60, 120, 0)');
     g.fillStyle = gr;
     g.fillRect(0, 0, 64, 64);
     this.glowSprite = c;
@@ -327,12 +331,12 @@ export class Renderer {
       let pair = this.crystalGrads.get(gk);
       if (!pair) {
         const g1 = ctx.createLinearGradient(bx, by, tipX, tipY);
-        g1.addColorStop(0, '#1a86bd');
-        g1.addColorStop(0.6, '#49d5f4');
-        g1.addColorStop(1, '#b5f8ff');
+        g1.addColorStop(0, '#1B7DFF');
+        g1.addColorStop(0.6, '#4DE8FF');
+        g1.addColorStop(1, '#E8FDFF');
         const g2 = ctx.createLinearGradient(bx, by, tipX, tipY);
-        g2.addColorStop(0, '#0f5f8e');
-        g2.addColorStop(1, '#2ea9dc');
+        g2.addColorStop(0, '#0E3F9E');
+        g2.addColorStop(1, '#1B9BE0');
         pair = { g1, g2 };
         this.crystalGrads.set(gk, pair);
       }
@@ -355,7 +359,7 @@ export class Renderer {
       ctx.fillStyle = pair.g2;
       ctx.fill();
       // Glint edge.
-      ctx.strokeStyle = 'rgba(220, 252, 255, 0.55)';
+      ctx.strokeStyle = 'rgba(232, 253, 255, 0.62)';
       ctx.lineWidth = 0.9;
       ctx.beginPath();
       ctx.moveTo(tipX - s.w * 0.12, tipY);
@@ -527,7 +531,7 @@ export class Renderer {
       const def = UNITS[u.type];
       const iso = tileToIso(u.x, u.y);
       const rx = def.category === 'infantry' ? 15 : 25;
-      const col = u.team === this.game.localTeam ? '#7feaff' : '#ff7a6c';
+      const col = u.team === this.game.localTeam ? '#7CF3FF' : '#FF8291';
       const pulse = 0.75 + 0.25 * Math.sin(this.ambient * 4);
       ctx.save();
       ctx.strokeStyle = col;
@@ -556,7 +560,7 @@ export class Renderer {
     }
     for (const b of this.game.buildings) {
       if (b.dead || !sel.has(b.id)) continue;
-      const col = b.team === this.game.localTeam ? '#7feaff' : '#ff7a6c';
+      const col = b.team === this.game.localTeam ? '#7CF3FF' : '#FF8291';
       const c1 = tileToIso(b.tx, b.ty);
       const c2 = tileToIso(b.tx + b.w, b.ty);
       const c3 = tileToIso(b.tx + b.w, b.ty + b.h);
@@ -1094,12 +1098,16 @@ export class Renderer {
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.globalAlpha = 1;
     c.globalCompositeOperation = 'source-over';
-    c.fillStyle = '#04090c';
+    c.fillStyle = '#050D15';
     c.fillRect(0, 0, MINI_W, MINI_H);
+    c.globalAlpha = 0.82;
     c.drawImage(map.baseCanvas, 0, 0, MINI_W, MINI_H);
+    c.globalAlpha = 1;
+    c.fillStyle = 'rgba(3, 7, 11, 0.22)';
+    c.fillRect(0, 0, MINI_W, MINI_H);
 
     // Crystal fields that have been scouted.
-    c.fillStyle = 'rgba(104, 234, 255, 0.9)';
+    c.fillStyle = '#4DE8FF';
     for (const node of map.crystalList) {
       if (node.amount <= 0.5) continue;
       const i = idx(node.tx, node.ty);
@@ -1151,9 +1159,9 @@ export class Renderer {
       c.beginPath();
       c.moveTo(mx, my - hh); c.lineTo(mx + hw, my); c.lineTo(mx, my + hh); c.lineTo(mx - hw, my);
       c.closePath();
-      c.fillStyle = b.team === g.localTeam ? '#3fd5f5' : '#ff5f54';
+      c.fillStyle = b.team === g.localTeam ? '#19D7E8' : '#FF3B4E';
       c.fill();
-      c.strokeStyle = g.selectedIds.has(b.id) ? '#ffe2a3' : pal.glow;
+      c.strokeStyle = g.selectedIds.has(b.id) ? '#F2F8FA' : pal.glow;
       c.lineWidth = g.selectedIds.has(b.id) ? 1.6 : 0.9;
       c.stroke();
     }
@@ -1165,10 +1173,25 @@ export class Renderer {
       const mx = iso.x * sx;
       const my = iso.y * sy;
       const sel = g.selectedIds.has(u.id);
-      c.fillStyle = u.team === g.localTeam ? (sel ? '#fff1c9' : '#7deaff') : '#ff766a';
+      c.fillStyle = u.team === g.localTeam ? (sel ? '#F2F8FA' : '#7CF3FF') : '#FF8291';
       c.beginPath();
       c.arc(mx, my, u.type === 'harvester' ? 2.6 : sel ? 2.6 : 2.0, 0, Math.PI * 2);
       c.fill();
+    }
+
+    // Alert ping rings on the minimap.
+    if (g.alerts.length) {
+      for (const a of g.alerts) {
+        if (a.x == null || a.y == null) continue;
+        const iso = tileToIso(a.x, a.y);
+        const age = 1 - Math.max(0, Math.min(1, a.remaining / Math.max(0.1, a.duration || 1)));
+        const rad = 4 + age * 14;
+        c.strokeStyle = a.tone === 'bad' || a.tone === 'warn' ? 'rgba(255, 194, 77, 0.75)' : 'rgba(124, 243, 255, 0.75)';
+        c.lineWidth = 1.2;
+        c.beginPath();
+        c.arc(iso.x * sx, iso.y * sy, rad, 0, Math.PI * 2);
+        c.stroke();
+      }
     }
 
     // Camera viewport.
@@ -1181,9 +1204,9 @@ export class Renderer {
     const rw = Math.min(MINI_W, right) - rx;
     const rh = Math.min(MINI_H, bottom) - ry;
     if (rw > 4 && rh > 4) {
-      c.fillStyle = 'rgba(255, 255, 255, 0.055)';
+      c.fillStyle = 'rgba(25, 215, 232, 0.08)';
       c.fillRect(rx, ry, rw, rh);
-      c.strokeStyle = 'rgba(255, 224, 163, 0.95)';
+      c.strokeStyle = '#7CF3FF';
       c.lineWidth = 1.4;
       c.strokeRect(rx + 0.5, ry + 0.5, rw - 1, rh - 1);
     }

@@ -200,14 +200,15 @@ export const DAMAGE_MULT: Record<DamageType, Record<ArmorClass, number>> = {
   pulse: { infantry: 1.0, vehicle: 0.85, building: 0.5 },
 };
 
+// Canvas palette. Mirrors the tokens in src/tokens.css.
 export const COLORS = {
   player: {
-    primary: '#5fe3ff', secondary: '#1b93c4', dark: '#0d3341', glow: '#b6f6ff', warm: '#ffc15a',
-    hullTop: '#3b5662', hullLeft: '#14242c', hullRight: '#243a45', hullTrim: '#5f8290', hullDark: '#0d181e', pad: '#16252d',
+    primary: '#19D7E8', secondary: '#0B6E82', dark: '#082C38', glow: '#7CF3FF', warm: '#FFB224',
+    hullTop: '#42566A', hullLeft: '#2A3948', hullRight: '#18242F', hullTrim: '#7EA8BC', hullDark: '#0D1721', pad: '#0F1D29',
   },
   enemy: {
-    primary: '#ff6559', secondary: '#bf3238', dark: '#3d1318', glow: '#ffc2b0', warm: '#ffb347',
-    hullTop: '#4b3a3f', hullLeft: '#21171a', hullRight: '#34262b', hullTrim: '#7b5f66', hullDark: '#1a1012', pad: '#28191c',
+    primary: '#FF3B4E', secondary: '#8E1626', dark: '#3A0D15', glow: '#FF8291', warm: '#FFB224',
+    hullTop: '#4A3B44', hullLeft: '#2A1B22', hullRight: '#3A2530', hullTrim: '#8E6E78', hullDark: '#1A1016', pad: '#241820',
   },
 } as const;
 

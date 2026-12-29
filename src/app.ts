@@ -60,6 +60,7 @@ export class App {
   private rematchGuestReady = false;
   private opponentAway = false;
   private hostHold = false;
+  private modalOpener: HTMLElement | null = null;
 
   constructor(root: HTMLElement) {
     this.ui = new UI(root);
@@ -171,6 +172,8 @@ export class App {
       if (el && el.id === 'mp-code-input') {
         const clean = el.value.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
         if (el.value !== clean) el.value = clean;
+        el.setAttribute('aria-invalid', 'false');
+        this.mpJoinValidity();
       }
     });
     this.ui.modalRoot.addEventListener('keydown', (e) => {
@@ -178,6 +181,7 @@ export class App {
         e.preventDefault();
         void this.mpJoin();
       }
+      if (e.key === 'Tab') this.trapModalFocus(e);
     });
 
     // Minimap navigation.
@@ -303,6 +307,7 @@ export class App {
         this.netRole = 'guest';
         this.lobby = 'joining';
         this.mpJoinStatus('Room found. Starting match...', 'ok');
+        this.ui.setLobbyGuestJoined(true);
         this.mpSetJoinBusy(true);
       },
       onPeerJoined: (resumed) => {
@@ -359,8 +364,38 @@ export class App {
     this.netRole = null;
     this.netCode = '';
     this.openModal('mp');
+    this.mpJoinValidity();
+    this.ui.setLobbyStatus('host', '');
+    this.ui.setLobbyStatus('join', '');
     // Start waking the free room server while the player reads or types a code.
     void fetch('/api/online', { cache: 'no-store' }).catch(() => {});
+  }
+
+  /** Keeps the tab key inside an open dialog and loops back to the first control. */
+  private trapModalFocus(e: KeyboardEvent): void {
+    const card = this.ui.modalCard;
+    const items = [...card.querySelectorAll<HTMLElement>('button:not([disabled]), input:not([disabled]), [href], [tabindex]:not([tabindex="-1"])')]
+      .filter((el) => el.offsetParent !== null);
+    if (!items.length) return;
+    const first = items[0];
+    const last = items[items.length - 1];
+    const active = document.activeElement as HTMLElement | null;
+    if (e.shiftKey && (active === first || !active || !card.contains(active))) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && (active === last || !active || !card.contains(active))) {
+      e.preventDefault();
+      first.focus();
+    }
+  }
+
+  /** Join is enabled only while a complete room code is typed and the lobby is idle. */
+  private mpJoinValidity(): void {
+    const input = this.mpEl<HTMLInputElement>('#mp-code-input');
+    const join = this.mpEl<HTMLButtonElement>('#mp-join');
+    if (!input || !join) return;
+    const code = input.value.toUpperCase().replace(/[^A-Z]/g, '');
+    join.disabled = this.lobby !== 'idle' || code.length !== 4;
   }
 
   private mpEl<T extends HTMLElement>(sel: string): T | null {
@@ -370,11 +405,13 @@ export class App {
   private mpHostStatus(text: string, tone: string): void {
     const el = this.mpEl('#mp-host-status');
     if (el) { el.textContent = text; el.dataset.tone = tone; this.mpReveal(el); }
+    this.ui.setLobbyStatus('host', tone === '' ? 'busy' : tone);
   }
 
   private mpJoinStatus(text: string, tone: string): void {
     const el = this.mpEl('#mp-join-status');
     if (el) { el.textContent = text; el.dataset.tone = tone; this.mpReveal(el); }
+    this.ui.setLobbyStatus('join', tone === '' ? 'busy' : tone);
   }
 
   /** Scrolls the lobby card so a new status line or wake hint is visible on short screens. */
@@ -387,12 +424,16 @@ export class App {
   }
 
   private mpSetJoinBusy(busy: boolean): void {
-    const join = this.mpEl<HTMLButtonElement>('#mp-join');
-    if (join) join.disabled = busy;
     const input = this.mpEl<HTMLInputElement>('#mp-code-input');
-    if (input) input.disabled = busy;
     const create = this.mpEl<HTMLButtonElement>('#mp-create');
+    if (input) input.disabled = busy;
     if (create) create.disabled = busy;
+    if (busy) {
+      const join = this.mpEl<HTMLButtonElement>('#mp-join');
+      if (join) join.disabled = true;
+    } else {
+      this.mpJoinValidity();
+    }
   }
 
   private mpShowHosting(code: string): void {
@@ -404,7 +445,12 @@ export class App {
     const create = this.mpEl<HTMLButtonElement>('#mp-create');
     if (create) create.disabled = true;
     const copy = this.mpEl<HTMLButtonElement>('#mp-copy');
-    if (copy) { copy.disabled = false; copy.textContent = 'COPY CODE'; }
+    if (copy) {
+      copy.disabled = false;
+      copy.classList.remove('is-copied');
+      const label = copy.querySelector('span');
+      if (label) label.textContent = 'COPY';
+    }
     this.mpSetJoinBusy(true);
     this.mpHostStatus('Waiting for your opponent to join...', 'ok');
   }
@@ -432,16 +478,18 @@ export class App {
     this.mpStopSlow();
     const create = this.mpEl<HTMLButtonElement>('#mp-create');
     if (create) create.disabled = false;
-    const join = this.mpEl<HTMLButtonElement>('#mp-join');
-    if (join) join.disabled = false;
     const input = this.mpEl<HTMLInputElement>('#mp-code-input');
-    if (input) input.disabled = false;
+    if (input) {
+      input.disabled = false;
+      if (target === 'join' && tone === 'err') input.setAttribute('aria-invalid', 'true');
+    }
     const wrap = this.mpEl('#mp-code-wrap');
     if (wrap) wrap.classList.add('hidden');
     if (message) {
       if (target === 'join') this.mpJoinStatus(message, tone);
       else this.mpHostStatus(message, tone);
     }
+    this.mpJoinValidity();
   }
 
   private async mpCreate(): Promise<void> {
@@ -495,11 +543,17 @@ export class App {
     const done = () => {
       const btn = this.mpEl<HTMLButtonElement>('#mp-copy');
       if (!btn) return;
-      btn.textContent = 'COPIED';
+      const setLabel = (t: string, copied: boolean) => {
+        btn.classList.toggle('is-copied', copied);
+        const label = btn.querySelector('span');
+        if (label) label.textContent = t;
+      };
+      setLabel('COPIED', true);
+      this.mpHostStatus('Room code copied. Waiting for your opponent to join...', 'ok');
       window.setTimeout(() => {
         const b = this.mpEl<HTMLButtonElement>('#mp-copy');
-        if (b) b.textContent = 'COPY CODE';
-      }, 1500);
+        if (b) setLabel('COPY', false);
+      }, 1600);
     };
     if (navigator.clipboard?.writeText) {
       navigator.clipboard.writeText(this.netCode).then(done).catch(() => this.mpHostStatus('Copy failed. Select the code and copy it manually.', 'warn'));
@@ -811,9 +865,20 @@ export class App {
   }
 
   private openModal(kind: ModalKind): void {
+    this.modalOpener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     this.menuModalKind = kind;
     this.ui.openModal(kind, this.game);
     (this.ui.root.querySelector('#modal-root') as HTMLElement).dataset.scope = 'menu';
+    const target = kind === 'mp'
+      ? this.ui.modalCard.querySelector<HTMLElement>('#mp-create')
+      : this.ui.modalCard.querySelector<HTMLElement>('button, input, [tabindex]:not([tabindex="-1"])');
+    window.setTimeout(() => target?.focus(), 40);
+  }
+
+  private restoreModalFocus(): void {
+    const el = this.modalOpener;
+    this.modalOpener = null;
+    if (el && el.isConnected && typeof el.focus === 'function') window.setTimeout(() => el.focus(), 30);
   }
 
   private closeModal(): void {
@@ -825,13 +890,14 @@ export class App {
       if (!this.inGame) this.leaveMobileLandscape();
     }
     if (kind === 'pause') this.paused = false;
+    this.restoreModalFocus();
     this.audio.play('click');
   }
 
   private handleModalAction(action: string): void {
     switch (action) {
       case 'close': this.closeModal(); break;
-      case 'resume': this.paused = false; this.ui.closeModal(); this.audio.play('click'); break;
+      case 'resume': this.paused = false; this.ui.closeModal(); this.restoreModalFocus(); this.audio.play('click'); break;
       case 'restart': this.restart(); break;
       case 'menu': this.abortToMenu(); break;
       case 'again': this.restart(); break;

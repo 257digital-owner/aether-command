@@ -10,8 +10,9 @@
     "start": "node server.mjs"
   },
   "dependencies": {
-    "@fontsource/chakra-petch": "^5.2.6",
-    "@fontsource/ibm-plex-mono": "^5.2.6",
+    "@fontsource/barlow": "^5.3.1",
+    "@fontsource/jetbrains-mono": "^5.3.1",
+    "@fontsource/rajdhani": "^5.3.1",
     "ws": "^8.23.4"
   },
   "devDependencies": {
