@@ -56,6 +56,7 @@ export class UI {
   dominionText: HTMLElement;
   dominionFill: HTMLElement;
   netChip: HTMLElement;
+  netBanner: HTMLElement;
   brandSub: HTMLElement;
   objEyebrow: HTMLElement;
   objTitle: HTMLElement;
@@ -115,6 +116,7 @@ export class UI {
     this.dominionText = q('#dominion-text');
     this.dominionFill = q('#dominion-fill');
     this.netChip = q('#net-chip');
+    this.netBanner = q('#net-banner');
     this.brandSub = q('#brand-sub');
     this.objEyebrow = q('#obj-eyebrow');
     this.objTitle = q('#obj-title');
@@ -203,6 +205,15 @@ export class UI {
     }
     this.netChip.className = `net-chip ${tone}`;
     this.netChip.textContent = text;
+  }
+
+  /** Shows a link-status banner above the battlefield; null hides it. */
+  updateNetBanner(text: string | null, tone: 'warn' | 'err' = 'warn'): void {
+    this.netBanner.textContent = text ?? '';
+    this.netBanner.dataset.tone = tone;
+    this.netBanner.classList.toggle('hidden', !text);
+    const modeShowing = !this.modeBanner.classList.contains('hidden');
+    this.hud.classList.toggle('has-banner', !!text || modeShowing);
   }
 
   /** Updates the rematch request line and button in an online result dialog. */
@@ -429,7 +440,7 @@ export class UI {
       this.lastBanner = html;
       this.modeBanner.innerHTML = html;
       this.modeBanner.classList.toggle('hidden', !html);
-      this.hud.classList.toggle('has-banner', !!html);
+      this.hud.classList.toggle('has-banner', !!html || !this.netBanner.classList.contains('hidden'));
     }
   }
 

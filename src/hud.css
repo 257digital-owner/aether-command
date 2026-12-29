@@ -255,6 +255,15 @@
 @media (max-width: 1180px) { .net-chip { font-size: 7.5px; padding: 0 7px; height: 28px; } }
 @media (max-width: 760px) { .net-chip { display: none; } }
 
+/* ============ Online link status banner ============ */
+.net-banner { position: absolute; top: calc(var(--top-h) + 14px); left: calc(320px + (100% - var(--side-w) - 320px) / 2); transform: translateX(-50%); z-index: 27; max-width: min(470px, 42vw); padding: 6px 12px; background: rgba(20, 15, 7, .94); border: 1px solid rgba(255, 193, 90, .55); color: #ffd489; font-family: var(--font-mono); font-size: 9px; font-weight: 600; letter-spacing: .1em; line-height: 1.35; text-align: center; box-shadow: 0 8px 22px rgba(0, 0, 0, .45); white-space: nowrap; }
+.net-banner[data-tone="err"] { border-color: rgba(255, 101, 89, .6); color: #ffa79c; background: rgba(24, 10, 9, .94); }
+.net-banner.hidden { display: none; }
+@media (max-width: 1080px) { .net-banner { left: calc(304px + (100% - var(--side-w) - 304px) / 2); } }
+@media (max-width: 760px) { .net-banner { left: calc((100% - var(--side-w)) / 2); max-width: calc(100% - var(--side-w) - 24px); white-space: normal; } }
+@media (max-width: 780px) and (orientation: portrait) { .net-banner { left: 50%; top: calc(var(--top-h) + 6px); max-width: calc(100% - 16px); } }
+@media (max-height: 500px) and (orientation: landscape) { .net-banner { left: auto; right: calc(var(--side-w) + 8px); top: calc(var(--top-h) + 6px); transform: none; max-width: calc(100% - var(--side-w) - 230px); } }
+
 /* ============ Phone portrait: bottom build panel, touch layout ============ */
 .rotate-hint { display: none; position: absolute; left: 50%; bottom: calc(var(--side-h, 196px) + 92px); transform: translateX(-50%); z-index: 28; align-items: center; gap: 10px; width: max-content; max-width: calc(100% - 16px); padding: 6px 9px; background: rgba(8, 16, 21, .94); border: 1px solid rgba(255, 193, 90, .5); color: #ffe2ae; font-family: var(--font-mono); font-size: 8px; letter-spacing: .08em; line-height: 1.35; box-shadow: 0 8px 22px rgba(0, 0, 0, .4); }
 .rotate-hint button { flex: none; height: 26px; padding: 0 9px; background: rgba(255, 193, 90, .16); border: 1px solid rgba(255, 193, 90, .5); color: #ffd489; font-family: var(--font-mono); font-size: 8px; font-weight: 600; letter-spacing: .1em; }

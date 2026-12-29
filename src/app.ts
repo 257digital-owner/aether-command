@@ -57,6 +57,8 @@ export class App {
   private hostLast = 0;
   private rematchHostReady = false;
   private rematchGuestReady = false;
+  private opponentAway = false;
+  private hostHold = false;
 
   constructor(root: HTMLElement) {
     this.ui = new UI(root);
@@ -302,10 +304,15 @@ export class App {
         this.mpJoinStatus('Room found. Starting match...', 'ok');
         this.mpSetJoinBusy(true);
       },
-      onPeerJoined: () => {
+      onPeerJoined: (resumed) => {
+        if (resumed) {
+          this.onOpponentBack();
+          return;
+        }
         if (this.netRole === 'host' && !this.netActive) this.startNetMatch('host');
       },
-      onPeerLeft: () => {
+      onPeerLeft: (waiting) => {
+        if (waiting) { this.onOpponentAway(); return; }
         if (this.netActive) this.onOpponentLeft();
         else if (this.lobby === 'hosting') {
           this.mpResetControls('', 'ok', 'host');
@@ -320,7 +327,12 @@ export class App {
       },
       onRelay: (data) => this.onRelay(data),
       onError: (message) => this.onLobbyError(message),
+      onDrop: () => this.onLinkDropped(),
+      onResumed: () => this.onLinkRestored(),
       onClose: () => {
+        this.ui.updateNetBanner(null);
+        this.opponentAway = false;
+        this.hostHold = false;
         if (this.netActive) {
           this.onConnectionLost();
           return;
@@ -525,6 +537,9 @@ export class App {
     this.netSfx = [];
     this.rematchHostReady = false;
     this.rematchGuestReady = false;
+    this.opponentAway = false;
+    this.hostHold = false;
+    this.ui.updateNetBanner(null);
     this.net.leave();
     this.game.commandSender = null;
     this.ui.updateNetChip(null);
@@ -575,7 +590,7 @@ export class App {
    * moving when the host tab is in the background. Catches up with small fixed steps.
    */
   private hostNetStep(): void {
-    if (!this.netActive || this.game.netMode !== 'host' || this.paused) return;
+    if (!this.netActive || this.game.netMode !== 'host' || this.paused || this.hostHold) return;
     const now = performance.now();
     const elapsed = Math.min(1.25, Math.max(0.001, (now - this.hostLast) / 1000));
     this.hostLast = now;
@@ -678,7 +693,74 @@ export class App {
     this.startNetMatch('host', true);
   }
 
+  /** The opponent's link dropped; the room server holds their seat for a short time. */
+  private onOpponentAway(): void {
+    this.opponentAway = true;
+    if (this.netActive) {
+      // Freeze the host clock so a returning player does not lose ground while away.
+      if (this.game.netMode === 'host') this.hostHold = true;
+      this.ui.updateNetBanner('OPPONENT LINK LOST — WAITING UP TO 30 s', 'warn');
+      if (this.gameOver) this.ui.setRematchStatus('Opponent connection lost. Waiting up to 30 s...', 'warn', true);
+    } else if (this.lobby === 'hosting') {
+      this.mpHostStatus('Opponent connection lost. Waiting up to 30 s...', 'warn');
+    }
+    this.audio.play('error');
+  }
+
+  /** The opponent resumed the room seat after a drop. */
+  private onOpponentBack(): void {
+    const hadAway = this.opponentAway;
+    this.opponentAway = false;
+    this.ui.updateNetBanner(null);
+    if (!this.netActive) return;
+    if (this.game.netMode === 'host') {
+      this.hostHold = false;
+      this.hostLast = performance.now();
+    }
+    if (hadAway) {
+      if (this.gameOver) this.ui.setRematchStatus('Opponent is back.', 'ok');
+      this.sendSnapshot();
+      this.audio.play('ack');
+    }
+  }
+
+  /** Our own socket dropped; the client now tries to resume the room seat. */
+  private onLinkDropped(): void {
+    if (this.netActive) {
+      if (this.game.netMode === 'host') this.hostHold = true;
+      this.ui.updateNetBanner('LINK LOST — RECONNECTING...', 'err');
+    } else if (this.lobby !== 'idle') {
+      const text = 'Lost the room server. Trying to reconnect...';
+      if (this.lobby === 'hosting') this.mpHostStatus(text, 'warn');
+      else if (this.lobby === 'joining') this.mpJoinStatus(text, 'warn');
+      else this.mpHostStatus(text, 'warn');
+    }
+    this.audio.play('error');
+  }
+
+  /** Our own socket is back and the room seat is restored. */
+  private onLinkRestored(): void {
+    this.ui.updateNetBanner(null);
+    if (this.netActive) {
+      if (this.game.netMode === 'host') {
+        this.hostHold = false;
+        this.hostLast = performance.now();
+        this.sendSnapshot();
+        this.ui.updateNetChip(`ROOM ${this.netCode} · HOST`, 'host');
+      } else {
+        this.ui.updateNetChip(`ROOM ${this.netCode} · GUEST`, 'guest');
+      }
+      this.audio.play('ack');
+      return;
+    }
+    if (this.lobby === 'hosting') this.mpHostStatus('Waiting for your opponent to join...', 'ok');
+    else if (this.lobby === 'joining') this.mpJoinStatus('Looking for room...', '');
+  }
+
   private onOpponentLeft(): void {
+    this.opponentAway = false;
+    this.hostHold = false;
+    this.ui.updateNetBanner(null);
     const wasHost = this.game.netMode === 'host';
     this.leaveNetSession();
     if (this.gameOver) {
@@ -702,6 +784,9 @@ export class App {
   }
 
   private onConnectionLost(): void {
+    this.opponentAway = false;
+    this.hostHold = false;
+    this.ui.updateNetBanner(null);
     const wasHost = this.game.netMode === 'host';
     this.leaveNetSession();
     if (this.gameOver) {
