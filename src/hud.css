@@ -147,11 +147,18 @@
 .card-cost { display: flex; align-items: center; gap: 4px; font-family: var(--font-mono); font-size: 12px; font-weight: 700; color: var(--van-bright); margin-top: 1px; }
 .card-cost .gem svg { width: 12px; height: 12px; }
 .card-key { position: absolute; top: 5px; right: 6px; font-family: var(--font-mono); font-size: 11px; color: var(--text-3); background: var(--panel-inset); border: 1px solid var(--line-faint); padding: 0 3px; line-height: 15px; }
-.card-lock { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(5, 13, 21, .62); color: var(--text-2); z-index: 3; }
-.card-lock svg { width: 20px; height: 20px; }
+/* Locked cards swap the hotkey badge for a lock badge and dim only the content. */
+.card-lock {
+  position: absolute; top: 5px; right: 6px; width: 20px; height: 20px; display: none;
+  align-items: center; justify-content: center; z-index: 3;
+  color: var(--text-3); background: var(--panel-inset); border: 1px solid var(--line-faint);
+}
+.card-lock svg { width: 13px; height: 13px; }
 .card.is-locked .card-lock { display: flex; }
-.card.is-locked { opacity: .72; }
-.card.is-locked:hover { border-color: rgba(255, 77, 94, .45); }
+.card.is-locked .card-key { display: none; }
+.card.is-locked .card-icon, .card.is-locked .card-name, .card.is-locked .card-role, .card.is-locked .card-cost { opacity: .5; }
+.card.is-locked .card-name { padding-right: 24px; }
+.card.is-locked:hover { border-color: var(--line); }
 .card.is-poor .card-cost { color: var(--crm-bright); }
 .card.is-poor .card-icon { color: var(--text-3); }
 .card.is-placing { border-color: var(--amber); box-shadow: inset 0 0 0 1px var(--amber); }
@@ -507,7 +514,8 @@
   .card-role { display: none; }
   .card-cost { font-size: 12px; margin-top: 1px; }
   .card-key { font-size: 11px; top: 3px; right: 4px; line-height: 13px; padding: 0 2px; }
-  .card-lock svg { width: 16px; height: 16px; }
+  .card-lock { top: 3px; right: 4px; width: 18px; height: 18px; }
+  .card-lock svg { width: 12px; height: 12px; }
   .card-queue { right: 4px; bottom: 5px; min-width: 16px; height: 16px; font-size: 11px; padding: 0 3px; }
   .bay-status { margin: 6px 0 0; min-height: 32px; max-height: 40px; padding: 4px 8px; font-size: 11px; overflow: hidden; gap: 2px; }
   .bay-idle { font-size: 11px; }
