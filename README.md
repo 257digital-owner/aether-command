@@ -2,7 +2,9 @@
 
 A modern real-time strategy skirmish for desktop and touch screens. Harvest Aetherium, build your base, and destroy the Crimson Dominion.
 
-Play: https://aether-command-56mhf5-preview.freebuff.site/
+Play (web): https://aether-command-56mhf5-preview.freebuff.site/
+
+Play (Godot 4 web export): https://aether-command-godot-bp3qse-preview.freebuff.site/
 
 ## Features
 
@@ -19,6 +21,8 @@ Play: https://aether-command-56mhf5-preview.freebuff.site/
 1. Install Godot 4.8 (standard build) from https://godotengine.org/download.
 2. Open Godot, choose **Import**, and select `godot/project.godot`.
 3. Press **F5** and pick a difficulty (Cadet, Veteran or Commander).
+
+Play the Godot project in a browser: https://aether-command-godot-bp3qse-preview.freebuff.site/
 
 Controls and the file map are in [godot/README.md](godot/README.md). `godot/export_presets.cfg` includes a **Web** preset: install the 4.8 export templates and use **Project → Export** to build an HTML5 version.
 
