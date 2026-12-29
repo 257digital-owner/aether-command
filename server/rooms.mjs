@@ -1,10 +1,14 @@
 // Room relay for Aether Command multiplayer.
-// The server only creates rooms and relays messages between the host and the guest.
+// The server creates rooms and relays messages between the host and the guest.
 // The host runs the battle simulation; no game state is stored on the server.
+// A player who loses the socket keeps a reserved seat for a short time and can resume it.
 
 import { WebSocketServer } from 'ws';
+import { randomUUID } from 'node:crypto';
 
 const ROOM_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+const GRACE_MS = 30000;
+const HEARTBEAT_MS = 20000;
 const rooms = new Map();
 
 function makeCode() {
@@ -16,30 +20,71 @@ function makeCode() {
   return 'R' + String(Math.floor(100 + Math.random() * 900));
 }
 
+function makeSlot(ws) {
+  return { token: randomUUID(), ws, timer: null };
+}
+
 function send(ws, obj) {
   if (ws && ws.readyState === 1) {
     try { ws.send(JSON.stringify(obj)); } catch { /* socket closed */ }
   }
 }
 
-function leaveRoom(ws, notify) {
-  const code = ws.meta && ws.meta.room;
-  if (!code) return;
-  const room = rooms.get(code);
-  ws.meta = { room: null, role: null };
-  if (!room) return;
-  const isHost = room.host === ws;
-  const peer = isHost ? room.guest : room.host;
-  if (isHost) {
-    rooms.delete(code);
-    if (peer) {
-      peer.meta = { room: null, role: null };
-      if (notify) send(peer, { t: 'peerLeft' });
-    }
-  } else if (room.guest === ws) {
-    room.guest = null;
-    if (notify && room.host) send(room.host, { t: 'peerLeft' });
+function clearSlotTimer(slot) {
+  if (slot && slot.timer) {
+    clearTimeout(slot.timer);
+    slot.timer = null;
   }
+}
+
+function peerSlot(room, role) {
+  return role === 'host' ? room.guest : room.host;
+}
+
+function sendPeer(room, role, obj) {
+  const peer = peerSlot(room, role);
+  if (peer && peer.ws) send(peer.ws, obj);
+}
+
+/** Removes a player for good. When the host leaves, the room closes. */
+function finalize(room, role, notifyPeer) {
+  const slot = room[role];
+  if (slot) {
+    clearSlotTimer(slot);
+    slot.ws = null;
+  }
+  if (role === 'host') {
+    rooms.delete(room.code);
+    room.host = null;
+    const guest = room.guest;
+    room.guest = null;
+    if (guest) {
+      const guestWs = guest.ws;
+      clearSlotTimer(guest);
+      guest.ws = null;
+      if (guestWs) guestWs.meta = null;
+      if (notifyPeer && guestWs) send(guestWs, { t: 'peerLeft', wait: false });
+    }
+    return;
+  }
+  room.guest = null;
+  if (notifyPeer) sendPeer(room, 'guest', { t: 'peerLeft', wait: false });
+}
+
+/** Takes a socket out of its room. The seat stays open for the grace window. */
+function detach(ws) {
+  const meta = ws.meta;
+  if (!meta || !meta.room) return;
+  const room = rooms.get(meta.room);
+  const role = meta.role;
+  ws.meta = null;
+  if (!room) return;
+  const slot = room[role];
+  if (!slot || slot.ws !== ws) return;
+  slot.ws = null;
+  sendPeer(room, role, { t: 'peerLeft', wait: true });
+  clearSlotTimer(slot);
+  slot.timer = setTimeout(() => finalize(room, role, true), GRACE_MS);
 }
 
 /**
@@ -59,7 +104,9 @@ export function attachGameServer(httpServer, path = '/ws') {
   });
 
   wss.on('connection', (ws) => {
-    ws.meta = { room: null, role: null };
+    ws.meta = null;
+    ws.isAlive = true;
+    ws.on('pong', () => { ws.isAlive = true; });
 
     ws.on('message', (raw) => {
       let msg;
@@ -67,44 +114,89 @@ export function attachGameServer(httpServer, path = '/ws') {
       if (!msg || typeof msg.t !== 'string') return;
 
       if (msg.t === 'create') {
-        leaveRoom(ws, true);
+        if (ws.meta) detach(ws);
         const code = makeCode();
-        rooms.set(code, { code, host: ws, guest: null });
+        const slot = makeSlot(ws);
+        rooms.set(code, { code, host: slot, guest: null });
         ws.meta = { room: code, role: 'host' };
-        send(ws, { t: 'room', code, role: 'host' });
+        send(ws, { t: 'room', code, role: 'host', token: slot.token });
         return;
       }
 
       if (msg.t === 'join') {
         const code = String(msg.code || '').toUpperCase().trim();
+        const code = rooms.has(code) ? code : '';
+        if (!code) {
+          send(ws, { t: 'error', message: 'Room not found. Check the code.' });
+          return;
+        }
         const room = rooms.get(code);
-        if (!room) { send(ws, { t: 'error', message: 'Room not found. Check the code.' }); return; }
         if (room.guest) { send(ws, { t: 'error', message: 'That room already has two players.' }); return; }
-        if (room.host === ws) { send(ws, { t: 'error', message: 'You already host this room.' }); return; }
-        leaveRoom(ws, false);
-        room.guest = ws;
+        if (room.host === null || !room.host.ws) { send(ws, { t: 'error', message: 'The host is reconnecting. Try again in a moment.' }); return; }
+        if (room.host.ws === ws) { send(ws, { t: 'error', message: 'You already host this room.' }); return; }
+        if (ws.meta) detach(ws);
+        const slot = makeSlot(ws);
+        room.guest = slot;
         ws.meta = { room: code, role: 'guest' };
-        send(ws, { t: 'joined', code });
-        send(room.host, { t: 'peerJoined' });
+        send(ws, { t: 'joined', code, token: slot.token });
+        send(room.host.ws, { t: 'peerJoined', resumed: false });
+        return;
+      }
+
+      if (msg.t === 'resume') {
+        const code = String(msg.code || '').toUpperCase().trim();
+        const role = msg.role === 'guest' ? 'guest' : 'host';
+        const room = rooms.get(code);
+        const slot = room ? room[role] : null;
+        if (!room || !slot || slot.token !== msg.token) {
+          send(ws, { t: 'resumeFail', message: 'The room is closed. Start a new room.' });
+          return;
+        }
+        if (ws.meta) detach(ws);
+        if (slot.ws && slot.ws !== ws) {
+          const old = slot.ws;
+          slot.ws = null;
+          old.meta = null;
+          try { old.close(); } catch { /* ignore */ }
+        }
+        clearSlotTimer(slot);
+        slot.ws = ws;
+        ws.meta = { room: code, role };
+        send(ws, { t: 'resumed', code, role });
+        sendPeer(room, role, { t: 'peerJoined', resumed: true });
         return;
       }
 
       if (msg.t === 'relay') {
         const room = ws.meta && rooms.get(ws.meta.room);
         if (!room) return;
-        const peer = ws.meta.role === 'host' ? room.guest : room.host;
-        if (peer) send(peer, { t: 'relay', data: msg.data });
+        const peer = peerSlot(room, ws.meta.role);
+        if (peer && peer.ws) send(peer.ws, { t: 'relay', data: msg.data });
         return;
       }
 
       if (msg.t === 'leave') {
-        leaveRoom(ws, true);
+        const meta = ws.meta;
+        if (!meta || !meta.room) return;
+        const room = rooms.get(meta.room);
+        ws.meta = null;
+        if (room) finalize(room, meta.role, true);
       }
     });
 
-    ws.on('close', () => leaveRoom(ws, true));
+    ws.on('close', () => detach(ws));
     ws.on('error', () => { /* ignore socket errors */ });
   });
+
+  // Drop sockets that stopped answering so the peer learns about it quickly.
+  const heartbeat = setInterval(() => {
+    for (const ws of wss.clients) {
+      if (ws.isAlive === false) { try { ws.terminate(); } catch { /* ignore */ } continue; }
+      ws.isAlive = false;
+      try { ws.ping(); } catch { /* ignore */ }
+    }
+  }, HEARTBEAT_MS);
+  wss.on('close', () => clearInterval(heartbeat));
 
   wss.on('error', () => { /* ignore server errors */ });
   return wss;
