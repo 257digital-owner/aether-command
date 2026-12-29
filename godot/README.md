@@ -14,7 +14,9 @@ in the repository root (`src/game/`): same factions, units, structures, costs, d
 The project uses the GL Compatibility renderer and draws everything with 2D vector shapes,
 so there are no external assets, plugins or imports to install.
 
-To try it in a browser, install the Godot 4.8 export templates (**Editor → Manage Export Templates**)
+Play the hosted web export: https://aether-command-godot-bp3qse-preview.freebuff.site/
+
+To build a browser version yourself, install the Godot 4.8 export templates (**Editor → Manage Export Templates**)
 and use **Project → Export → Web**. `export_presets.cfg` already holds the Web preset (no thread
 support needed, so any static file server can host the export). The folder was checked with Godot
 4.8.stable: headless import and scene run, a scripted skirmish (economy, production, placement,
