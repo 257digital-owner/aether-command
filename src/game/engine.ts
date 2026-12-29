@@ -71,6 +71,9 @@ export interface Building {
   smokeTimer: number;
   dockTx: number;
   dockTy: number;
+  hasRally: boolean;
+  rallyTx: number;
+  rallyTy: number;
 }
 
 export interface ProdItem {
@@ -216,6 +219,7 @@ export type NetCommand =
   | { kind: 'enqueue'; type: UnitTypeId }
   | { kind: 'cancelQueue'; cat: UnitCategory; id: number }
   | { kind: 'place'; type: BuildingTypeId; tx: number; ty: number }
+  | { kind: 'rally'; ids: number[]; tx: number; ty: number }
   | { kind: 'strike'; tx: number; ty: number };
 
 export interface UnitSnap {
@@ -227,7 +231,7 @@ export interface UnitSnap {
 export interface BuildingSnap {
   id: number; team: Team; type: BuildingTypeId; tx: number; ty: number; w: number; h: number;
   hp: number; maxHp: number; complete: boolean; buildProgress: number; turretAngle: number; hitFlash: number;
-  dockTx: number; dockTy: number;
+  dockTx: number; dockTy: number; hasRally?: boolean; rallyTx?: number; rallyTy?: number;
 }
 
 export interface PvpSnapshot {
@@ -314,6 +318,8 @@ export class Game {
   private underAttackAt = -99;
   private demoMode = true;
   private netGoals = new Map<number, { x: number; y: number }>();
+  /** Lazily built id -> entity map (kept in sync on spawn/kill) so lookups are O(1). */
+  private idIndex: Map<number, Unit | Building> | null = null;
 
   get foeTeam(): Team { return otherTeam(this.localTeam); }
 
@@ -398,6 +404,7 @@ export class Game {
     this.nextId = 1;
     this.units = [];
     this.buildings = [];
+    this.idIndex = null;
     this.queuesByTeam = { player: { infantry: [], vehicle: [] }, enemy: { infantry: [], vehicle: [] } };
     this.strikeCooldowns = { player: 0, enemy: 0 };
     this.netGoals.clear();
@@ -514,11 +521,13 @@ export class Game {
       complete, buildProgress: complete ? 1 : 0, buildTime: def.buildTime,
       cooldown: 0, targetId: 0, turretAngle: team === 'player' ? -0.6 : 2.5, scanTimer: 0,
       dead: false, hitFlash: 0, smokeTimer: Math.random(), dockTx: tx, dockTy: ty,
+      hasRally: false, rallyTx: tx + def.w / 2, rallyTy: ty + def.h + 1.4,
     };
     this.map.setOcc(tx, ty, def.w, def.h, id);
     const dock = this.map.nearestPassable(tx + def.w / 2, ty + def.h + 0.35, 7);
     if (dock) { b.dockTx = dock.tx; b.dockTy = dock.ty; }
     this.buildings.push(b);
+    this.idIndex?.set(id, b);
     if (complete) {
       this.recalcPower(team, true);
       if (!silent) this.onBuildingComplete(b);
@@ -560,6 +569,7 @@ export class Game {
       hState: 'idle', hTile: null, refineryId: -1, unloadTimer: 0, cargo: 0, retryTimer: 0,
     };
     this.units.push(u);
+    this.idIndex?.set(u.id, u);
     return u;
   }
 
@@ -576,9 +586,16 @@ export class Game {
   }
 
   findEntity(id: number): EntityRef | null {
-    for (const b of this.buildings) if (b.id === id && !b.dead) return { kind: 'building', id, entity: b };
-    for (const u of this.units) if (u.id === id && !u.dead) return { kind: 'unit', id, entity: u };
-    return null;
+    let idx = this.idIndex;
+    if (!idx) {
+      idx = new Map<number, Unit | Building>();
+      for (const b of this.buildings) if (!b.dead) idx.set(b.id, b);
+      for (const u of this.units) if (!u.dead) idx.set(u.id, u);
+      this.idIndex = idx;
+    }
+    const e = idx.get(id);
+    if (!e || e.dead) return null;
+    return 'x' in e ? { kind: 'unit', id, entity: e } : { kind: 'building', id, entity: e };
   }
 
   isEntityVisible(e: Unit | Building, team: Team = this.localTeam): boolean {
@@ -1125,8 +1142,55 @@ export class Game {
       if (typeof c.type === 'string' && c.type in BUILDINGS && typeof c.tx === 'number' && typeof c.ty === 'number') {
         this.placeForTeam(c.type as BuildingTypeId, Math.floor(c.tx), Math.floor(c.ty), team);
       }
+    } else if (kind === 'rally') {
+      if (typeof c.tx === 'number' && typeof c.ty === 'number' && Number.isFinite(c.tx) && Number.isFinite(c.ty)) {
+        this.issueRally(ids, clamp(c.tx, 0.5, MAP_W - 0.5), clamp(c.ty, 0.5, MAP_H - 0.5), team);
+      }
     } else if (kind === 'strike') {
       if (typeof c.tx === 'number' && typeof c.ty === 'number') this.strikeForTeam(c.tx, c.ty, team);
+    }
+  }
+
+  /** Own production structures (Barracks / War Factory) in the current selection. */
+  private selectedProductionBuildings(team: Team): Building[] {
+    const out: Building[] = [];
+    for (const id of this.selectedIds) {
+      const ref = this.findEntity(id);
+      if (ref && ref.kind === 'building' && ref.entity.team === team && (ref.entity.type === 'barracks' || ref.entity.type === 'factory')) out.push(ref.entity);
+    }
+    return out;
+  }
+
+  /** Sets the rally point of selected production structures. New combat units gather there. */
+  commandRally(tx: number, ty: number): boolean {
+    if (this.mode !== 'play') return false;
+    const blds = this.selectedProductionBuildings(this.localTeam);
+    if (!blds.length) return false;
+    const cx = clamp(tx, 0.5, MAP_W - 0.5);
+    const cy = clamp(ty, 0.5, MAP_H - 0.5);
+    if (this.netMode === 'guest') {
+      this.commandSender?.({ kind: 'rally', ids: blds.map((b) => b.id), tx: cx, ty: cy });
+      return true;
+    }
+    this.issueRally(blds.map((b) => b.id), cx, cy, this.localTeam);
+    return true;
+  }
+
+  private issueRally(ids: number[], tx: number, ty: number, team: Team): void {
+    let any = false;
+    for (const b of this.buildings) {
+      if (b.dead || b.team !== team || (b.type !== 'barracks' && b.type !== 'factory')) continue;
+      if (!ids.includes(b.id)) continue;
+      b.hasRally = true;
+      b.rallyTx = tx;
+      b.rallyTy = ty;
+      any = true;
+      const iso = tileToIso(tx, ty);
+      this.spawnRing(iso.x, iso.y, 10, 46, COLORS[team].primary, 0.45);
+    }
+    if (any) {
+      const own = team === this.localTeam;
+      if (own || this.netMode !== 'local') this.addAlert(own ? 'Rally point set — new units gather there' : 'Enemy rally point detected', own ? 'info' : 'warn', tx, ty);
     }
   }
 
@@ -1195,7 +1259,7 @@ export class Game {
       buildings: this.buildings.filter((b) => !b.dead).map((b) => ({
         id: b.id, team: b.team, type: b.type, tx: b.tx, ty: b.ty, w: b.w, h: b.h, hp: Math.round(b.hp), maxHp: b.maxHp,
         complete: b.complete, buildProgress: +b.buildProgress.toFixed(3), turretAngle: +b.turretAngle.toFixed(3), hitFlash: +b.hitFlash.toFixed(2),
-        dockTx: b.dockTx, dockTy: b.dockTy,
+        dockTx: b.dockTx, dockTy: b.dockTy, hasRally: b.hasRally, rallyTx: +b.rallyTx.toFixed(2), rallyTy: +b.rallyTy.toFixed(2),
       })),
       projectiles: this.projectiles.map((p) => ({ ...p })),
       ballistics: this.ballistics.map((b) => ({ ...b })),
@@ -1228,7 +1292,9 @@ export class Game {
     // Buildings are authoritative; rebuild the occupancy grid from them.
     this.buildings = snap.buildings.map((b) => ({
       ...b, buildTime: BUILDINGS[b.type].buildTime, cooldown: 0, targetId: 0, scanTimer: 0, dead: false, smokeTimer: 0,
+      hasRally: b.hasRally === true, rallyTx: b.rallyTx ?? b.tx + b.w / 2, rallyTy: b.rallyTy ?? b.ty + b.h + 1.4,
     }));
+    this.idIndex = null;
     this.map.occ.fill(0);
     for (const b of this.buildings) this.map.setOcc(b.tx, b.ty, b.w, b.h, b.id);
     // Units: reuse existing objects so movement can be smoothed between snapshots.
@@ -1384,10 +1450,15 @@ export class Game {
         const u = this.spawnUnit(team, item.type, exit.x, exit.y, team === 'enemy' ? 2.5 : -0.5);
         this.statsByTeam[team].unitsBuilt++;
         if (item.type !== 'harvester') {
-          const ang = (u.id * 2.39996) % 6.28;
-          const dest = this.map.nearestPassable(exit.x + Math.cos(ang) * 1.3, exit.y + 0.9 + Math.abs(Math.sin(ang)) * 0.8, 5);
-          if (dest) this.setOrderMove(u, dest.x, dest.y, 'move');
-          else u.order = { type: 'idle' };
+          const rally = producer.hasRally ? this.map.nearestPassable(producer.rallyTx, producer.rallyTy, 6) : null;
+          if (rally) {
+            this.setOrderMove(u, rally.x, rally.y, 'move');
+          } else {
+            const ang = (u.id * 2.39996) % 6.28;
+            const dest = this.map.nearestPassable(exit.x + Math.cos(ang) * 1.3, exit.y + 0.9 + Math.abs(Math.sin(ang)) * 0.8, 5);
+            if (dest) this.setOrderMove(u, dest.x, dest.y, 'move');
+            else u.order = { type: 'idle' };
+          }
         }
         if (team === this.localTeam) this.emitSfx('ready', exit.x, exit.y);
         if (team === this.localTeam || this.netMode !== 'local') {
@@ -1646,7 +1717,9 @@ export class Game {
   // ---------------------------------------------------------------- units
 
   private updateUnits(dt: number): void {
-    for (const u of [...this.units]) {
+    const units = this.units;
+    for (let i = 0; i < units.length; i++) {
+      const u = units[i];
       if (u.dead) continue;
       u.walking = false;
       u.hitFlash = Math.max(0, u.hitFlash - dt * 4);
@@ -2075,22 +2148,23 @@ export class Game {
 
   private separateUnits(): void {
     const arr = this.units;
-    for (let i = 0; i < arr.length; i++) {
+    const len = arr.length;
+    for (let i = 0; i < len; i++) {
       const a = arr[i];
       if (a.dead) continue;
       if (a.hState === 'harvesting' || a.hState === 'unloading') continue;
-      for (let j = i + 1; j < arr.length; j++) {
+      const ra = UNITS[a.type].radius;
+      for (let j = i + 1; j < len; j++) {
         const b = arr[j];
         if (b.dead) continue;
         if (b.hState === 'harvesting' || b.hState === 'unloading') continue;
-        const ra = UNITS[a.type].radius;
-        const rb = UNITS[b.type].radius;
-        const minD = (ra + rb) * 0.78;
+        const minD = (ra + UNITS[b.type].radius) * 0.78;
         let dx = b.x - a.x;
         let dy = b.y - a.y;
-        let d = Math.hypot(dx, dy);
-        if (d >= minD) continue;
-        if (d < 1e-4) { dx = (Math.random() - 0.5) * 0.02; dy = (Math.random() - 0.5) * 0.02; d = Math.hypot(dx, dy); }
+        const d2 = dx * dx + dy * dy;
+        if (d2 >= minD * minD) continue;
+        let d = Math.sqrt(d2);
+        if (d < 1e-4) { dx = (Math.random() - 0.5) * 0.02; dy = (Math.random() - 0.5) * 0.02; d = Math.sqrt(dx * dx + dy * dy); }
         const push = (minD - d) * 0.5;
         const ux = dx / d;
         const uy = dy / d;
@@ -2169,6 +2243,7 @@ export class Game {
   private killEntity(e: Unit | Building, sourceTeam: Team, _sourceId: number): void {
     if (e.dead) return;
     e.dead = true;
+    this.idIndex?.delete(e.id);
     this.selectedIds.delete(e.id);
     const isoCenter = 'x' in e ? tileToIso(e.x, e.y) : tileToIso(e.tx + e.w / 2, e.ty + e.h / 2);
     if ('x' in e) {
@@ -2204,8 +2279,8 @@ export class Game {
   }
 
   private cleanupDead(): void {
-    if (this.units.some((u) => u.dead)) this.units = this.units.filter((u) => !u.dead);
-    if (this.buildings.some((b) => b.dead)) this.buildings = this.buildings.filter((b) => !b.dead);
+    if (this.units.some((u) => u.dead)) { this.units = this.units.filter((u) => !u.dead); this.idIndex = null; }
+    if (this.buildings.some((b) => b.dead)) { this.buildings = this.buildings.filter((b) => !b.dead); this.idIndex = null; }
   }
 
   private checkEnd(): void {
@@ -2372,9 +2447,11 @@ export class Game {
   }
 
   private updateEffects(dt: number): void {
-    if (this.particles.length) {
-      const next: Particle[] = [];
-      for (const p of this.particles) {
+    const ps = this.particles;
+    if (ps.length) {
+      let w = 0;
+      for (let i = 0; i < ps.length; i++) {
+        const p = ps[i];
         p.life -= dt;
         if (p.life <= 0) continue;
         p.x += p.vx * dt;
@@ -2385,13 +2462,19 @@ export class Game {
           p.vx *= f;
           p.vy *= f;
         }
-        next.push(p);
+        ps[w++] = p;
       }
-      this.particles = next;
+      ps.length = w;
     }
-    if (this.tracers.length) {
-      for (const t of this.tracers) t.life -= dt;
-      this.tracers = this.tracers.filter((t) => t.life > 0);
+    const ts = this.tracers;
+    if (ts.length) {
+      let w = 0;
+      for (let i = 0; i < ts.length; i++) {
+        const t = ts[i];
+        t.life -= dt;
+        if (t.life > 0) ts[w++] = t;
+      }
+      ts.length = w;
     }
   }
 

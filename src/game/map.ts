@@ -528,6 +528,14 @@ export class GameMap {
   readonly vis: Uint8Array;
   readonly baseCanvas: HTMLCanvasElement;
   version = 0;
+  // Reusable A* scratch buffers: pathfinding does not allocate per call.
+  private pfG = new Float32Array(MAP_W * MAP_H);
+  private pfCame = new Int32Array(MAP_W * MAP_H);
+  private pfStamp = new Int32Array(MAP_W * MAP_H);
+  private pfClosed = new Int32Array(MAP_W * MAP_H);
+  private pfHeapNode = new Int32Array(MAP_W * MAP_H * 8 + 8);
+  private pfHeapKey = new Float32Array(MAP_W * MAP_H * 8 + 8);
+  private pfGen = 0;
 
   constructor() {
     const gen = generateTerrain();
@@ -667,11 +675,14 @@ export class GameMap {
     }
     if (stx === gtx && sty === gty) return [{ x: gtx + 0.5, y: gty + 0.5 }];
 
-    const N = MAP_W * MAP_H;
-    const gScore = new Float32Array(N).fill(Infinity);
-    const came = new Int32Array(N).fill(-1);
-    const closed = new Uint8Array(N);
-    const heap: { i: number; f: number }[] = [];
+    const gen = ++this.pfGen;
+    const gScore = this.pfG;
+    const came = this.pfCame;
+    const stamp = this.pfStamp;
+    const closed = this.pfClosed;
+    const hNode = this.pfHeapNode;
+    const hKey = this.pfHeapKey;
+    let hs = 0;
     const start = idx(stx, sty);
     const goal = idx(gtx, gty);
     const heur = (i: number) => {
@@ -682,44 +693,51 @@ export class GameMap {
       return Math.max(dx, dy) + 0.41421356 * Math.min(dx, dy);
     };
     const push = (i: number, f: number) => {
-      heap.push({ i, f });
-      let c = heap.length - 1;
+      let c = hs++;
+      hNode[c] = i;
+      hKey[c] = f;
       while (c > 0) {
         const p = (c - 1) >> 1;
-        if (heap[p].f <= heap[c].f) break;
-        [heap[p], heap[c]] = [heap[c], heap[p]];
+        if (hKey[p] <= hKey[c]) break;
+        const tn = hNode[p]; hNode[p] = hNode[c]; hNode[c] = tn;
+        const tf = hKey[p]; hKey[p] = hKey[c]; hKey[c] = tf;
         c = p;
       }
     };
     const pop = () => {
-      const top = heap[0];
-      const last = heap.pop()!;
-      if (heap.length) {
-        heap[0] = last;
+      const top = hNode[0];
+      const n = --hs;
+      if (n > 0) {
+        hNode[0] = hNode[n];
+        hKey[0] = hKey[n];
         let p = 0;
         for (;;) {
           const l = p * 2 + 1;
+          if (l >= n) break;
           const r = l + 1;
-          let m = p;
-          if (l < heap.length && heap[l].f < heap[m].f) m = l;
-          if (r < heap.length && heap[r].f < heap[m].f) m = r;
-          if (m === p) break;
-          [heap[p], heap[m]] = [heap[m], heap[p]];
+          let m = l;
+          if (r < n && hKey[r] < hKey[l]) m = r;
+          if (hKey[p] <= hKey[m]) break;
+          const tn = hNode[p]; hNode[p] = hNode[m]; hNode[m] = tn;
+          const tf = hKey[p]; hKey[p] = hKey[m]; hKey[m] = tf;
           p = m;
         }
       }
-      return top.i;
+      return top;
     };
     gScore[start] = 0;
+    stamp[start] = gen;
+    came[start] = -1;
     push(start, heur(start));
     let found = false;
-    while (heap.length) {
+    while (hs > 0) {
       const cur = pop();
-      if (closed[cur]) continue;
-      closed[cur] = 1;
+      if (closed[cur] === gen) continue;
+      closed[cur] = gen;
       if (cur === goal) { found = true; break; }
       const cx = cur % MAP_W;
       const cy = (cur / MAP_W) | 0;
+      const gCur = gScore[cur];
       for (let dy = -1; dy <= 1; dy++) {
         for (let dx = -1; dx <= 1; dx++) {
           if (dx === 0 && dy === 0) continue;
@@ -727,16 +745,17 @@ export class GameMap {
           const ny = cy + dy;
           if (!this.inBounds(nx, ny)) continue;
           const ni = idx(nx, ny);
-          if (closed[ni]) continue;
+          if (closed[ni] === gen) continue;
           if (ni !== goal && this.blockedAt(nx, ny)) continue;
           if (dx !== 0 && dy !== 0) {
             if (this.blockedAt(cx + dx, cy) || this.blockedAt(cx, cy + dy)) continue;
           }
           const step = dx !== 0 && dy !== 0 ? 1.41421356 : 1;
-          const tent = gScore[cur] + step;
-          if (tent < gScore[ni]) {
+          const tent = gCur + step;
+          if (stamp[ni] !== gen || tent < gScore[ni]) {
             gScore[ni] = tent;
             came[ni] = cur;
+            stamp[ni] = gen;
             push(ni, tent + heur(ni) * 1.001);
           }
         }

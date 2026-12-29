@@ -41,6 +41,7 @@ export class App {
   private touches = new Map<number, { x: number; y: number }>();
   private pinch: { dist: number } | null = null;
   private lastTouchTap: { time: number; x: number; y: number; type: UnitTypeId } | null = null;
+  private lastClick: { time: number; x: number; y: number; id: number } | null = null;
   private fullscreenBusy = false;
   private pendingLandscapeZoom = false;
   private menuModalKind: ModalKind | '' = '';
@@ -1037,6 +1038,7 @@ export class App {
     this.pinch = null;
     this.touches.clear();
     this.lastTouchTap = null;
+    this.lastClick = null;
   }
 
   /** Touch controls: tap to select, double-tap for all of that type on screen, then tap to command. */
@@ -1065,6 +1067,10 @@ export class App {
     }
     this.lastTouchTap = null;
     const ownUnits = this.game.getSelectedUnits();
+    if (!ownUnits.length && !ref && this.game.commandRally(t.x, t.y)) {
+      this.audio.play('ack', 0.7);
+      return;
+    }
     if (ownUnits.length) {
       if (ref && this.game.isEntityVisible(ref.entity)) {
         this.game.commandAttack(ref.id);
@@ -1119,11 +1125,29 @@ export class App {
     if (!this.canControl()) return;
     const t = this.renderer.screenToTile(pos.x, pos.y);
     const ref = this.game.pickEntityAt(t.x, t.y);
+    const now = performance.now();
     if (ref) {
-      this.game.selectEntity(ref.kind, ref.id, shift);
+      const prev = this.lastClick;
+      const ownUnit = ref.kind === 'unit' && ref.entity.team === this.game.localTeam;
+      if (
+        ownUnit &&
+        !shift &&
+        prev !== null &&
+        prev.id === ref.id &&
+        now - prev.time < 360 &&
+        Math.hypot(pos.x - prev.x, pos.y - prev.y) < 8
+      ) {
+        // Double-click: select every own unit of that type on screen.
+        this.selectUnitsOfTypeOnScreen(ref.entity.type);
+        this.lastClick = null;
+      } else {
+        this.game.selectEntity(ref.kind, ref.id, shift);
+        this.lastClick = ownUnit ? { time: now, x: pos.x, y: pos.y, id: ref.id } : null;
+      }
       this.audio.play('ack', 0.7);
-    } else if (!shift) {
-      this.game.clearSelection();
+    } else {
+      this.lastClick = null;
+      if (!shift) this.game.clearSelection();
     }
   }
 
@@ -1152,8 +1176,12 @@ export class App {
       return;
     }
     const units = this.game.getSelectedUnits();
-    if (!units.length) return;
     const t = this.renderer.screenToTile(pos.x, pos.y);
+    if (!units.length) {
+      // No units selected: right-click sets a rally point for selected production structures.
+      if (this.canControl() && this.game.commandRally(t.x, t.y)) this.audio.play('ack', 0.7);
+      return;
+    }
     const ref = this.game.pickEntityAt(t.x, t.y);
     if (ref && ref.entity.team !== this.game.localTeam && this.game.isEntityVisible(ref.entity)) {
       this.game.commandAttack(ref.id);

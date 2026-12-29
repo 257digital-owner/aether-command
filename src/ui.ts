@@ -42,6 +42,23 @@ export class UI {
   private lastPortrait = '';
   private lastHubHtml = '';
   private lastCardTitle = new Map<string, string>();
+  private lastCardState = new Map<string, string>();
+  private lastCredits = '';
+  private lastPowerText = '';
+  private lastPowerFill = '';
+  private lastPowerLow: boolean | null = null;
+  private lastTimer = '';
+  private lastStrikeSig = '';
+  private lastDomLabel = '';
+  private lastDomText = '';
+  private lastDomFill = '';
+  private lastObjCount = '';
+  private lastObjFill = '';
+  private lastObjEyebrow = '';
+  private lastObjTitle = '';
+  private lastSelHpSig = '';
+  private lastSelStats = '';
+  private lastMiniCoords = '';
 
   // Shell elements.
   canvas: HTMLCanvasElement;
@@ -254,6 +271,7 @@ export class UI {
     const items = this.cardItems();
     this.cards = [];
     this.lastCardTitle.clear();
+    this.lastCardState.clear();
     this.cardsEl.innerHTML = items
       .map((type, i) => {
         const def: UnitDef | BuildingDef = this.activeTab === 'base' ? BUILDINGS[type as BuildingTypeId] : UNITS[type as UnitTypeId];
@@ -292,25 +310,52 @@ export class UI {
     this.updateBanner(game);
     this.updateAlerts(game);
     this.updateSelection(game);
-    this.miniCoords.textContent = hover ? `GRID ${hover.cx} · ${hover.cy}` : 'SECTOR 07 // LIVE';
+    const coords = hover ? `GRID ${hover.cx} · ${hover.cy}` : 'SECTOR 07 // LIVE';
+    if (coords !== this.lastMiniCoords) {
+      this.lastMiniCoords = coords;
+      this.miniCoords.textContent = coords;
+    }
   }
 
   private updateTopbar(game: Game): void {
     const team = game.localTeam;
-    this.credits.textContent = Math.floor(game.credits[team]).toLocaleString('en-US');
+    const creditsTxt = Math.floor(game.credits[team]).toLocaleString('en-US');
+    if (creditsTxt !== this.lastCredits) {
+      this.lastCredits = creditsTxt;
+      this.credits.textContent = creditsTxt;
+    }
     const pw = game.power[team];
-    this.powerText.textContent = `${pw.used} / ${pw.produced}`;
+    const pTxt = `${pw.used} / ${pw.produced}`;
+    if (pTxt !== this.lastPowerText) {
+      this.lastPowerText = pTxt;
+      this.powerText.textContent = pTxt;
+    }
     const load = pw.produced > 0 ? (pw.used / pw.produced) * 100 : 100;
-    this.powerFill.style.width = `${Math.min(100, load).toFixed(0)}%`;
-    this.powerStat.classList.toggle('is-low', pw.low);
-    this.powerStat.title = pw.low ? 'LOW POWER — production slowed. Build a Fusion Plant.' : 'Power grid is stable.';
-    this.timer.textContent = formatTime(game.time);
+    const fill = `${Math.min(100, load).toFixed(0)}%`;
+    if (fill !== this.lastPowerFill) {
+      this.lastPowerFill = fill;
+      this.powerFill.style.width = fill;
+    }
+    if (pw.low !== this.lastPowerLow) {
+      this.lastPowerLow = pw.low;
+      this.powerStat.classList.toggle('is-low', pw.low);
+      this.powerStat.title = pw.low ? 'LOW POWER — production slowed. Build a Fusion Plant.' : 'Power grid is stable.';
+    }
+    const tTxt = formatTime(game.time);
+    if (tTxt !== this.lastTimer) {
+      this.lastTimer = tTxt;
+      this.timer.textContent = tTxt;
+    }
 
     const info = game.strikeInfo();
-    this.btnStrike.classList.toggle('is-active', game.strikeTargeting);
-    this.btnStrike.classList.toggle('is-locked', !info.unlocked);
-    this.btnStrike.classList.toggle('is-cooling', info.unlocked && info.cooldown > 0);
-    this.btnStrike.disabled = !info.unlocked || info.cooldown > 0;
+    const strikeSig = `${game.strikeTargeting ? 1 : 0}|${info.unlocked ? 1 : 0}|${info.cooldown > 0 ? 1 : 0}`;
+    if (strikeSig !== this.lastStrikeSig) {
+      this.lastStrikeSig = strikeSig;
+      this.btnStrike.classList.toggle('is-active', game.strikeTargeting);
+      this.btnStrike.classList.toggle('is-locked', !info.unlocked);
+      this.btnStrike.classList.toggle('is-cooling', info.unlocked && info.cooldown > 0);
+      this.btnStrike.disabled = !info.unlocked || info.cooldown > 0;
+    }
     let label = 'ORBITAL STRIKE';
     if (!info.unlocked) label = 'STRIKE OFFLINE';
     else if (info.cooldown > 0) label = `STRIKE ${formatTime(info.cooldown)}`;
@@ -327,13 +372,20 @@ export class UI {
     const foe = FACTION_LABEL[game.foeTeam];
     const own = FACTION_LABEL[game.localTeam];
     const online = game.netMode !== 'local';
-    this.dominionLabel.textContent = `${foe.split(' ')[0].toUpperCase()} FORCES`;
-    this.dominionText.textContent = `${remaining} TARGET${remaining === 1 ? '' : 'S'}`;
-    this.dominionFill.style.width = `${Math.max(0, Math.min(100, (remaining / total) * 100)).toFixed(0)}%`;
-    this.objCount.textContent = `${remaining} structure${remaining === 1 ? '' : 's'} remaining`;
-    this.objFill.style.width = `${Math.max(0, Math.min(100, (destroyed / total) * 100)).toFixed(0)}%`;
-    this.objEyebrow.textContent = online ? 'ONLINE 1v1 // SKIRMISH' : 'OPERATION IRON VEIL';
-    this.objTitle.textContent = `Destroy the ${foe}`;
+    const domLabel = `${foe.split(' ')[0].toUpperCase()} FORCES`;
+    if (domLabel !== this.lastDomLabel) { this.lastDomLabel = domLabel; this.dominionLabel.textContent = domLabel; }
+    const domText = `${remaining} TARGET${remaining === 1 ? '' : 'S'}`;
+    if (domText !== this.lastDomText) { this.lastDomText = domText; this.dominionText.textContent = domText; }
+    const domFill = `${Math.max(0, Math.min(100, (remaining / total) * 100)).toFixed(0)}%`;
+    if (domFill !== this.lastDomFill) { this.lastDomFill = domFill; this.dominionFill.style.width = domFill; }
+    const objCount = `${remaining} structure${remaining === 1 ? '' : 's'} remaining`;
+    if (objCount !== this.lastObjCount) { this.lastObjCount = objCount; this.objCount.textContent = objCount; }
+    const objFill = `${Math.max(0, Math.min(100, (destroyed / total) * 100)).toFixed(0)}%`;
+    if (objFill !== this.lastObjFill) { this.lastObjFill = objFill; this.objFill.style.width = objFill; }
+    const eyebrow = online ? 'ONLINE 1v1 // SKIRMISH' : 'OPERATION IRON VEIL';
+    if (eyebrow !== this.lastObjEyebrow) { this.lastObjEyebrow = eyebrow; this.objEyebrow.textContent = eyebrow; }
+    const objTitle = `Destroy the ${foe}`;
+    if (objTitle !== this.lastObjTitle) { this.lastObjTitle = objTitle; this.objTitle.textContent = objTitle; }
     const sub = online ? `${own} Tactical Net // Online 1v1` : 'Vanguard Tactical Net // Sector 07';
     if (this.brandSub.textContent !== sub) this.brandSub.textContent = sub;
     const hubAlive = !!game.getPlayerHub();
@@ -377,13 +429,21 @@ export class UI {
         count = q.filter((it) => it.type === c.type).length;
         if (active && first) progress = 1 - first.remaining / first.total;
       }
-      c.el.classList.toggle('is-locked', locked);
-      c.el.classList.toggle('is-poor', poor && !locked);
-      c.el.classList.toggle('is-active', active);
-      c.el.classList.toggle('is-placing', placing);
-      c.progressEl.style.width = `${Math.max(0, Math.min(1, progress)) * 100}%`;
-      c.queueEl.textContent = count > 1 ? String(count) : '';
-      c.el.setAttribute('aria-label', `${(BUILDINGS[c.type as BuildingTypeId] ?? UNITS[c.type as UnitTypeId]).name} — hotkey ${i + 1}`);
+      const pct = Math.round(Math.max(0, Math.min(1, progress)) * 1000) / 10;
+      const stateKey = c.type + this.activeTab;
+      const state = `${locked ? 1 : 0}|${poor && !locked ? 1 : 0}|${active ? 1 : 0}|${placing ? 1 : 0}|${pct}|${count}`;
+      if (state !== this.lastCardState.get(stateKey)) {
+        if (this.lastCardState.get(stateKey) === undefined) {
+          c.el.setAttribute('aria-label', `${(BUILDINGS[c.type as BuildingTypeId] ?? UNITS[c.type as UnitTypeId]).name} — hotkey ${i + 1}`);
+        }
+        this.lastCardState.set(stateKey, state);
+        c.el.classList.toggle('is-locked', locked);
+        c.el.classList.toggle('is-poor', poor && !locked);
+        c.el.classList.toggle('is-active', active);
+        c.el.classList.toggle('is-placing', placing);
+        c.progressEl.style.width = `${pct}%`;
+        c.queueEl.textContent = count > 1 ? String(count) : '';
+      }
       title = `${(BUILDINGS[c.type as BuildingTypeId] ?? UNITS[c.type as UnitTypeId]).name} — ${(BUILDINGS[c.type as BuildingTypeId] ?? UNITS[c.type as UnitTypeId]).blurb}`;
       if (locked) title += ` [LOCKED: ${this.activeTab === 'base' ? game.buildingLockReason(c.type as BuildingTypeId) : game.unitLockReason(c.type as UnitTypeId)}]`;
       else if (poor) title += ' [INSUFFICIENT AETHERIUM]';
@@ -544,6 +604,7 @@ export class UI {
         } else {
           stats = [['POWER', `${def.power > 0 ? '+' : ''}${def.power}`], ['SIGHT', `${def.sight.toFixed(1)} tiles`], ['SIZE', `${def.w} × ${def.h}`]];
         }
+        if (!enemy && (b.type === 'barracks' || b.type === 'factory')) stats.push(['RALLY', b.hasRally ? 'SET' : 'RMB TO SET']);
         showActions = false;
       }
     } else {
@@ -589,10 +650,18 @@ export class UI {
     }
 
     const hpRatio = Math.max(0, Math.min(1, hp / Math.max(1, maxHp)));
-    this.selHpFill.style.width = `${hpRatio * 100}%`;
-    this.selHpFill.style.background = hpRatio > 0.55 ? '#78f2a8' : hpRatio > 0.28 ? '#ffc857' : '#ff5d4b';
-    this.selHpText.textContent = `${Math.ceil(hp)} / ${maxHp}`;
-    this.selStats.innerHTML = stats.map(([k, v]) => `<div class="sel-stat"><span>${k}</span><strong>${v}</strong></div>`).join('');
+    const hpSig = `${Math.round(hpRatio * 200)}|${Math.ceil(hp)}/${maxHp}`;
+    if (hpSig !== this.lastSelHpSig) {
+      this.lastSelHpSig = hpSig;
+      this.selHpFill.style.width = `${(hpRatio * 100).toFixed(1)}%`;
+      this.selHpFill.style.background = hpRatio > 0.55 ? '#78f2a8' : hpRatio > 0.28 ? '#ffc857' : '#ff5d4b';
+      this.selHpText.textContent = `${Math.ceil(hp)} / ${maxHp}`;
+    }
+    const statsHtml = stats.map(([k, v]) => `<div class="sel-stat"><span>${k}</span><strong>${v}</strong></div>`).join('');
+    if (statsHtml !== this.lastSelStats) {
+      this.lastSelStats = statsHtml;
+      this.selStats.innerHTML = statsHtml;
+    }
 
     if (sig !== this.lastSelSig) {
       this.lastSelSig = sig;
@@ -608,7 +677,6 @@ export class UI {
       this.selActions.classList.toggle('hidden', !showActions);
     }
     if (showActions) this.setActionVisibility(attack, stop, harvest);
-    this.selRole.textContent = role;
   }
 
   // ---------------------------------------------------------------- modals

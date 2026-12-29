@@ -59,6 +59,13 @@ export class Renderer {
   ambient = 0;
   private tileX: Float32Array;
   private tileY: Float32Array;
+  private bgGrad: CanvasGradient | null = null;
+  private bgGradKey = '';
+  private glowSprite: HTMLCanvasElement | null = null;
+  private crystalGrads = new Map<string, { g1: CanvasGradient; g2: CanvasGradient }>();
+  private crystalLayouts = new Map<number, { rx: number; ry: number; h: number; w: number; tilt: number }[]>();
+  private entBuf: { y: number; b: Building | null; u: Unit | null; x: number; wy: number }[] = [];
+  private entPool: { y: number; b: Building | null; u: Unit | null; x: number; wy: number }[] = [];
 
   constructor(canvas: HTMLCanvasElement, mini: HTMLCanvasElement, game: Game) {
     this.canvas = canvas;
@@ -164,10 +171,15 @@ export class Renderer {
     // Deep backdrop with a soft radial glow.
     ctx.fillStyle = '#04090c';
     ctx.fillRect(0, 0, w, h);
-    const bg = ctx.createRadialGradient(w * 0.5, h * 0.55, 40, w * 0.5, h * 0.55, Math.max(w, h) * 0.75);
-    bg.addColorStop(0, 'rgba(20,44,54,0.55)');
-    bg.addColorStop(1, 'rgba(3,7,10,0)');
-    ctx.fillStyle = bg;
+    const bgKey = `${w}x${h}`;
+    if (!this.bgGrad || this.bgGradKey !== bgKey) {
+      const bg = ctx.createRadialGradient(w * 0.5, h * 0.55, 40, w * 0.5, h * 0.55, Math.max(w, h) * 0.75);
+      bg.addColorStop(0, 'rgba(20,44,54,0.55)');
+      bg.addColorStop(1, 'rgba(3,7,10,0)');
+      this.bgGrad = bg;
+      this.bgGradKey = bgKey;
+    }
+    ctx.fillStyle = this.bgGrad;
     ctx.fillRect(0, 0, w, h);
 
     const sx = (Math.random() - 0.5) * this.shake * 2;
@@ -187,6 +199,7 @@ export class Renderer {
     this.drawWater(ctx, x0, x1, y0, y1);
     this.drawCrystals(ctx, x0, x1, y0, y1);
     this.drawFog(ctx, x0, x1, y0, y1);
+    this.drawMotes(ctx, x0, x1, y0, y1);
     this.drawSelectionRings(ctx);
     this.drawEntities(ctx);
     this.drawTethers(ctx, x0, x1, y0, y1);
@@ -234,7 +247,8 @@ export class Renderer {
 
   private drawCrystals(ctx: CanvasRenderingContext2D, x0: number, x1: number, y0: number, y1: number): void {
     const list = this.game.map.crystalList;
-    // Soft ground glow first (additive).
+    // Soft ground glow first (additive, one cached sprite).
+    const glow = this.glowSpriteEl();
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     for (const c of list) {
@@ -244,15 +258,8 @@ export class Renderer {
       const ratio = c.amount / c.max;
       const pulse = 0.78 + 0.22 * Math.sin(this.ambient * 1.9 + c.tx * 0.9 + c.ty * 1.3);
       const rad = 32 + 22 * ratio;
-      const g = ctx.createRadialGradient(p.x, p.y - 6, 2, p.x, p.y - 4, rad);
-      const alpha = (0.11 + 0.16 * ratio) * pulse;
-      g.addColorStop(0, `rgba(84, 226, 255, ${alpha.toFixed(3)})`);
-      g.addColorStop(0.55, `rgba(40, 170, 230, ${(alpha * 0.42).toFixed(3)})`);
-      g.addColorStop(1, 'rgba(20, 100, 160, 0)');
-      ctx.fillStyle = g;
-      ctx.beginPath();
-      ctx.ellipse(p.x, p.y - 4, rad, rad * 0.52, 0, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.globalAlpha = clamp((0.14 + 0.2 * ratio) * pulse, 0, 1);
+      ctx.drawImage(glow, p.x - rad, p.y - 4 - rad * 0.52, rad * 2, rad * 1.04);
     }
     ctx.restore();
 
@@ -265,77 +272,110 @@ export class Renderer {
     }
   }
 
+  /** Pre-rendered radial light sprite (crystals and other additive glows). */
+  private glowSpriteEl(): HTMLCanvasElement {
+    if (this.glowSprite) return this.glowSprite;
+    const c = document.createElement('canvas');
+    c.width = 64; c.height = 64;
+    const g = c.getContext('2d')!;
+    const gr = g.createRadialGradient(32, 32, 1, 32, 32, 31);
+    gr.addColorStop(0, 'rgb(84, 226, 255)');
+    gr.addColorStop(0.55, 'rgba(40, 170, 230, 0.42)');
+    gr.addColorStop(1, 'rgba(20, 100, 160, 0)');
+    g.fillStyle = gr;
+    g.fillRect(0, 0, 64, 64);
+    this.glowSprite = c;
+    return c;
+  }
+
   private drawCrystalCluster(ctx: CanvasRenderingContext2D, c: CrystalNode, x: number, y: number): void {
     const ratio = clamp(c.amount / c.max, 0, 1);
     const seed = c.tx * 313 + c.ty * 977 + 11;
     const n = ratio < 0.25 ? 2 : ratio < 0.55 ? 3 : 4 + (hash(seed) > 0.55 ? 1 : 0);
-    const shards: { bx: number; by: number; h: number; w: number; tilt: number }[] = [];
-    for (let i = 0; i < n; i++) {
-      const r1 = hash(seed + i * 17);
-      const r2 = hash(seed + i * 31 + 5);
-      const r3 = hash(seed + i * 53 + 9);
-      const bx = x + (r1 - 0.5) * 28;
-      const by = y + 2 + (r2 - 0.5) * 11;
-      const h = (11 + r3 * 17) * (0.4 + 0.6 * ratio);
-      const w = 4.4 + r2 * 3.8;
-      const tilt = (r1 - 0.5) * 8;
-      shards.push({ bx, by, h, w, tilt });
+    // Shard layout depends only on seed + shard count: cache it instead of rebuilding every frame.
+    const layoutKey = seed * 16 + n;
+    let shards = this.crystalLayouts.get(layoutKey);
+    if (!shards) {
+      const out: { rx: number; ry: number; h: number; w: number; tilt: number }[] = [];
+      for (let i = 0; i < n; i++) {
+        const r1 = hash(seed + i * 17);
+        const r2 = hash(seed + i * 31 + 5);
+        const r3 = hash(seed + i * 53 + 9);
+        out.push({ rx: (r1 - 0.5) * 28, ry: (r2 - 0.5) * 11, h: 11 + r3 * 17, w: 4.4 + r2 * 3.8, tilt: (r1 - 0.5) * 8 });
+      }
+      // Back-to-front.
+      out.sort((a, b) => a.ry - b.ry);
+      if (this.crystalLayouts.size > 512) this.crystalLayouts.clear();
+      this.crystalLayouts.set(layoutKey, out);
+      shards = out;
     }
-    // Back-to-front.
-    shards.sort((a, b) => a.by - b.by);
+    const grow = 0.4 + 0.6 * ratio;
+    const bucket = Math.round(ratio * 10);
     // Small dark base.
     ctx.fillStyle = 'rgba(4, 14, 18, 0.5)';
     ctx.beginPath();
     ctx.ellipse(x, y + 4, 24, 10, 0, 0, Math.PI * 2);
     ctx.fill();
-    for (const s of shards) {
-      const tipX = s.bx + s.tilt;
-      const tipY = s.by - s.h;
+    for (let si = 0; si < shards.length; si++) {
+      const s = shards[si];
+      const bx = x + s.rx;
+      const by = y + 2 + s.ry;
+      const h = s.h * grow;
+      const tipX = bx + s.tilt;
+      const tipY = by - h;
+      const gk = `${layoutKey}|${si}|${bucket}`;
+      let pair = this.crystalGrads.get(gk);
+      if (!pair) {
+        const g1 = ctx.createLinearGradient(bx, by, tipX, tipY);
+        g1.addColorStop(0, '#1a86bd');
+        g1.addColorStop(0.6, '#49d5f4');
+        g1.addColorStop(1, '#b5f8ff');
+        const g2 = ctx.createLinearGradient(bx, by, tipX, tipY);
+        g2.addColorStop(0, '#0f5f8e');
+        g2.addColorStop(1, '#2ea9dc');
+        pair = { g1, g2 };
+        this.crystalGrads.set(gk, pair);
+      }
       // Left facet (lit).
       ctx.beginPath();
-      ctx.moveTo(s.bx - s.w * 0.62, s.by);
+      ctx.moveTo(bx - s.w * 0.62, by);
       ctx.lineTo(tipX - s.w * 0.12, tipY);
-      ctx.lineTo(tipX + s.w * 0.12, tipY + s.h * 0.14);
-      ctx.lineTo(s.bx + s.w * 0.06, s.by + 2.2);
+      ctx.lineTo(tipX + s.w * 0.12, tipY + h * 0.14);
+      ctx.lineTo(bx + s.w * 0.06, by + 2.2);
       ctx.closePath();
-      const g1 = ctx.createLinearGradient(s.bx, s.by, tipX, tipY);
-      g1.addColorStop(0, '#1a86bd');
-      g1.addColorStop(0.6, '#49d5f4');
-      g1.addColorStop(1, '#b5f8ff');
-      ctx.fillStyle = g1;
+      ctx.fillStyle = pair.g1;
       ctx.fill();
       // Right facet (deeper).
       ctx.beginPath();
-      ctx.moveTo(s.bx + s.w * 0.06, s.by + 2.2);
-      ctx.lineTo(tipX + s.w * 0.12, tipY + s.h * 0.14);
-      ctx.lineTo(tipX + s.w * 0.3, tipY + s.h * 0.42);
-      ctx.lineTo(s.bx + s.w * 0.62, s.by);
+      ctx.moveTo(bx + s.w * 0.06, by + 2.2);
+      ctx.lineTo(tipX + s.w * 0.12, tipY + h * 0.14);
+      ctx.lineTo(tipX + s.w * 0.3, tipY + h * 0.42);
+      ctx.lineTo(bx + s.w * 0.62, by);
       ctx.closePath();
-      const g2 = ctx.createLinearGradient(s.bx, s.by, tipX, tipY);
-      g2.addColorStop(0, '#0f5f8e');
-      g2.addColorStop(1, '#2ea9dc');
-      ctx.fillStyle = g2;
+      ctx.fillStyle = pair.g2;
       ctx.fill();
       // Glint edge.
       ctx.strokeStyle = 'rgba(220, 252, 255, 0.55)';
       ctx.lineWidth = 0.9;
       ctx.beginPath();
       ctx.moveTo(tipX - s.w * 0.12, tipY);
-      ctx.lineTo(s.bx - s.w * 0.2, s.by - s.h * 0.18);
+      ctx.lineTo(bx - s.w * 0.2, by - h * 0.18);
       ctx.stroke();
-      // Tip light.
-      ctx.save();
-      ctx.globalCompositeOperation = 'lighter';
-      const tw = 0.55 + 0.45 * Math.sin(this.ambient * 2.6 + seed + s.bx);
+    }
+    if (this.crystalGrads.size > 1400) this.crystalGrads.clear();
+    // Tip lights and floating mote (additive).
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (let si = 0; si < shards.length; si++) {
+      const s = shards[si];
+      const tipX = x + s.rx + s.tilt;
+      const tipY = y + 2 + s.ry - s.h * grow;
+      const tw = 0.55 + 0.45 * Math.sin(this.ambient * 2.6 + seed + x + s.rx);
       ctx.fillStyle = `rgba(205, 250, 255, ${(0.6 * tw).toFixed(3)})`;
       ctx.beginPath();
       ctx.arc(tipX, tipY + 1, 1.7, 0, Math.PI * 2);
       ctx.fill();
-      ctx.restore();
     }
-    // Floating mote.
-    ctx.save();
-    ctx.globalCompositeOperation = 'lighter';
     const m1 = (this.ambient * 0.55 + hash(seed + 3)) % 1;
     ctx.fillStyle = `rgba(160, 244, 255, ${(0.55 * (1 - m1)).toFixed(3)})`;
     ctx.beginPath();
@@ -368,24 +408,60 @@ export class Renderer {
     ctx.fill(unseen);
   }
 
+  /** Slow drifting dust and embers that give the battlefield ambient motion. */
+  private drawMotes(ctx: CanvasRenderingContext2D, x0: number, x1: number, y0: number, y1: number): void {
+    const t = this.ambient;
+    const spanX = WORLD_W * 0.92;
+    const spanY = WORLD_H * 0.92;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 36; i++) {
+      const r1 = hash(i * 7.13 + 3.1);
+      const r2 = hash(i * 3.71 + 9.4);
+      const r3 = hash(i * 11.3 + 5.2);
+      const x = 110 + r1 * spanX + t * (r3 - 0.5) * 9 + Math.sin(t * (0.15 + r3 * 0.2) + i * 1.7) * 42;
+      if (x < x0 - 20 || x > x1 + 20) continue;
+      const rawY = 80 + r2 * spanY + Math.cos(t * (0.11 + r1 * 0.14) + i) * 24 - t * (2.2 + r3 * 3.4);
+      const y = 80 + ((((rawY - 80) % spanY) + spanY) % spanY);
+      if (y < y0 - 20 || y > y1 + 20) continue;
+      const tw = 0.5 + 0.5 * Math.sin(t * (0.8 + r2) + i * 2.3);
+      ctx.globalAlpha = 0.1 + r3 * 0.2 * tw;
+      ctx.fillStyle = r1 > 0.74 ? '#ffd9a0' : '#9fe9ff';
+      ctx.beginPath();
+      ctx.arc(x, y, 0.9 + r2 * 1.5 + tw * 0.6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
   // ---------------------------------------------------------------- entities
 
   private drawEntities(ctx: CanvasRenderingContext2D): void {
-    const items: { y: number; draw: () => void }[] = [];
-    for (const b of this.game.buildings) {
+    const g = this.game;
+    const buf = this.entBuf;
+    const pool = this.entPool;
+    while (buf.length) pool.push(buf.pop()!);
+    for (const b of g.buildings) {
       if (b.dead) continue;
-      if (b.team !== this.game.localTeam && !this.game.isEntityVisible(b)) continue;
+      if (b.team !== g.localTeam && !g.isEntityVisible(b)) continue;
       const c = tileToIso(b.tx + b.w / 2, b.ty + b.h / 2);
-      items.push({ y: c.y + 3, draw: () => this.drawBuilding(ctx, b, c.x, c.y) });
+      const it = pool.pop() ?? { y: 0, b: null, u: null, x: 0, wy: 0 };
+      it.y = c.y + 3; it.b = b; it.u = null; it.x = c.x; it.wy = c.y;
+      buf.push(it);
     }
-    for (const u of this.game.units) {
+    for (const u of g.units) {
       if (u.dead) continue;
-      if (u.team !== this.game.localTeam && !this.game.isEntityVisible(u)) continue;
+      if (u.team !== g.localTeam && !g.isEntityVisible(u)) continue;
       const iso = tileToIso(u.x, u.y);
-      items.push({ y: iso.y, draw: () => this.units.draw(ctx, u) });
+      const it = pool.pop() ?? { y: 0, b: null, u: null, x: 0, wy: 0 };
+      it.y = iso.y; it.b = null; it.u = u; it.x = iso.x; it.wy = iso.y;
+      buf.push(it);
     }
-    items.sort((a, b) => a.y - b.y);
-    for (const it of items) it.draw();
+    buf.sort((a, b) => a.y - b.y);
+    for (const it of buf) {
+      if (it.b) this.drawBuilding(ctx, it.b, it.x, it.wy);
+      else if (it.u) this.units.draw(ctx, it.u);
+    }
   }
 
   private drawBuilding(ctx: CanvasRenderingContext2D, b: Building, x: number, y: number): void {
@@ -774,6 +850,34 @@ export class Renderer {
   private drawOverlays(ctx: CanvasRenderingContext2D, x0: number, x1: number, y0: number, y1: number): void {
     const g = this.game;
     const inView = (x: number, y: number, m = 90) => x > x0 - m && x < x1 + m && y > y0 - m && y < y1 + m;
+
+    // Rally flags for own production structures.
+    for (const b of g.buildings) {
+      if (b.dead || !b.hasRally || b.team !== g.localTeam || (b.type !== 'barracks' && b.type !== 'factory')) continue;
+      const p = tileToIso(b.rallyTx, b.rallyTy);
+      if (!inView(p.x, p.y)) continue;
+      const col = COLORS.player.primary;
+      const bob = Math.sin(this.ambient * 3 + b.id) * 2;
+      ctx.save();
+      ctx.globalAlpha = b.complete ? 0.92 : 0.55;
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.ellipse(p.x, p.y, 10, 5, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(p.x, p.y);
+      ctx.lineTo(p.x, p.y - 22 + bob);
+      ctx.stroke();
+      ctx.fillStyle = col;
+      ctx.beginPath();
+      ctx.moveTo(p.x + 1, p.y - 22 + bob);
+      ctx.lineTo(p.x + 13, p.y - 17 + bob);
+      ctx.lineTo(p.x + 1, p.y - 12 + bob);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
 
     // Active orbital strikes.
     for (const s of g.strikes) this.drawStrikeReticle(ctx, s.tx, s.ty, false, s);

@@ -4,6 +4,8 @@ import { DIFFICULTIES } from './game/data';
 export const CONTROL_ROWS: [string, string][] = [
   ['Left click / drag', 'Select units or structures'],
   ['Right click', 'Move · attack target · harvest crystal'],
+  ['Double click', 'Select all units of that type on screen'],
+  ['Right click (structure)', 'Set a rally point for new units'],
   ['A + click', 'Attack-move to a position'],
   ['S', 'Stop current orders'],
   ['H', 'Send harvesters back to work'],
@@ -21,6 +23,7 @@ export const TOUCH_ROWS: [string, string][] = [
   ['Tap ground', 'Move selected units'],
   ['Tap an enemy', 'Attack the target'],
   ['Tap a crystal field', 'Send selected harvesters to mine'],
+  ['Tap ground (structure)', 'Set its rally point'],
   ['Drag with one finger', 'Pan the battlefield'],
   ['Pinch two fingers', 'Zoom in and out'],
   ['Tap a card', 'Place a structure · queue a unit'],
@@ -132,8 +135,8 @@ export function shellHTML(): string {
         <span class="sel-mouse">${icon('mouse')}</span>
         <div>
           <strong>NO UNIT SELECTED</strong>
-          <p class="sel-help-desktop">Left-click or drag a box to select. Right-click ground to move, an enemy to attack, or crystal to harvest.</p>
-          <p class="sel-help-touch">Tap a unit to select it. Double-tap to select all of its type. With units selected, tap ground to move, an enemy to attack, or crystal to harvest.</p>
+          <p class="sel-help-desktop">Left-click or drag a box to select. Double-click a unit to select all of its type on screen. Right-click ground to move, an enemy to attack, or crystal to harvest. With a Barracks or War Factory selected, right-click sets its rally point.</p>
+          <p class="sel-help-touch">Tap a unit to select it. Double-tap to select all of its type. With units selected, tap ground to move, an enemy to attack, or crystal to harvest. With a Barracks or War Factory selected, tap the ground to set its rally point.</p>
         </div>
       </div>
       <div id="sel-content" class="sel-content hidden">
