@@ -8,6 +8,7 @@ Play: https://aether-command-56mhf5-preview.freebuff.site/
 
 - Real-time skirmish against the AI with three difficulties.
 - Online 1v1 rooms and rematch through a small Node room server (host and guest only relay messages; the host runs the battle).
+- A 30-second reconnect window in online play: after a network drop the client rejoins the same seat, and the host sends a fresh snapshot so the battle continues.
 - Phone layouts for portrait and landscape, touch controls, and a fullscreen button.
 - Installable web app (Android and iOS home screen) with offline reopen.
 
