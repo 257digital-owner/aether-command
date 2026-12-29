@@ -12,6 +12,16 @@ Play: https://aether-command-56mhf5-preview.freebuff.site/
 - Phone layouts for portrait and landscape, touch controls, and a fullscreen button.
 - Installable web app (Android and iOS home screen) with offline reopen.
 
+## Godot 4 project
+
+`godot/` is a native **Godot 4.8** project of the game: a single-player skirmish against the Crimson Dominion AI with the same 54×54 isometric map, units, structures, costs, damage table, difficulties, fog of war and wave logic as the web game.
+
+1. Install Godot 4.8 (standard build) from https://godotengine.org/download.
+2. Open Godot, choose **Import**, and select `godot/project.godot`.
+3. Press **F5** and pick a difficulty (Cadet, Veteran or Commander).
+
+Controls and the file map are in [godot/README.md](godot/README.md). `godot/export_presets.cfg` includes a **Web** preset: install the 4.8 export templates and use **Project → Export** to build an HTML5 version.
+
 ## Run locally
 
 ```bash
